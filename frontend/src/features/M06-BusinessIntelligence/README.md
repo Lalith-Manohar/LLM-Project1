@@ -22,4 +22,5 @@ Provide executive and operational analytics views: time-series sales trends, cou
 - `Finance Staff`: Visible
 
 ## Known Backend / API Integration Status
-- Dedicated BI aggregation endpoints are **PLANNED** (not yet implemented on `main`).
+- Backend endpoints (`/api/v1/analytics/summary`, `/timeseries`, `/countries`, `/sku-rankings`, `/comparisons`), `AnalyticsRepositoryProtocol`, and `SqlAlchemyAnalyticsRepository` (integrated with B1 `transactions`, `transaction_items`, `products`, `categories`, `inventory`) are implemented on `main` (offline/SQLite & UCI tests passing; live MySQL `TEST_DATABASE_URL` validation pending).
+- Frontend UI remains a discoverable placeholder in `modules.ts` / `DashboardPage.tsx` for upcoming UI implementation.

@@ -22,4 +22,5 @@ Track product lifecycle stages (`Introduction` through `Discontinued`) with hyst
 - `Finance Staff`: Hidden
 
 ## Known Backend / API Integration Status
-- Lifecycle classification and transition endpoints are **PLANNED** (not yet implemented on `main`).
+- Backend endpoints (`/api/v1/intelligence/lifecycle*`, `/api/v1/intelligence/dead-stock`, `/api/v1/settings/lifecycle*`), `LifecycleRepositoryProtocol`, and `SqlAlchemyLifecycleRepository` (reusing B1 `LifecycleStateService`, `IdempotencyService`, `AuditService`, `OperationalSetting`, and lifecycle tables) are implemented on `main` (offline/SQLite & UCI tests passing; live MySQL `TEST_DATABASE_URL` validation pending).
+- Frontend UI remains a discoverable placeholder in `modules.ts` / `DashboardPage.tsx` for upcoming UI implementation.
