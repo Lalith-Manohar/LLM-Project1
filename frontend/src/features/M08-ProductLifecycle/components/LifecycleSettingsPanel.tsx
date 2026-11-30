@@ -1,16 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { RotateCcw } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Modal } from '@/components/shared'
 import type { LifecycleSettingItem } from '../types'
 
 interface LifecycleSettingsPanelProps {
@@ -191,40 +181,36 @@ export function LifecycleSettingsPanel({
         </form>
       </CardContent>
 
-      <Dialog open={confirmResetOpen} onOpenChange={setConfirmResetOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Reset Lifecycle Thresholds to System Defaults?</DialogTitle>
-            <DialogDescription>
-              Restores all lifecycle configuration parameters to approved system defaults forward-only and logs a Tier 1{' '}
-              <code>LIFECYCLE_CONFIG_RESET</code> audit event. Prior snapshots remain unchanged.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setConfirmResetOpen(false)}
-              disabled={saving}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={saving}
-              onClick={() => {
-                setConfirmResetOpen(false)
-                onReset(operatorRef.trim() || undefined)
-              }}
-            >
-              Confirm Reset Defaults
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <Modal
+        open={confirmResetOpen}
+        onClose={() => setConfirmResetOpen(false)}
+        title="Reset Lifecycle Thresholds to System Defaults?"
+        description="Restores all lifecycle configuration parameters to approved system defaults forward-only and logs a Tier 1 LIFECYCLE_CONFIG_RESET audit event. Prior snapshots remain unchanged."
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setConfirmResetOpen(false)}
+            disabled={saving}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            disabled={saving}
+            onClick={() => {
+              setConfirmResetOpen(false)
+              onReset(operatorRef.trim() || undefined)
+            }}
+          >
+            Confirm Reset Defaults
+          </Button>
+        </div>
+      </Modal>
     </Card>
   )
 }

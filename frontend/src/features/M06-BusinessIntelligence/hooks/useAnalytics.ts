@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useCallback, useEffect, useState } from 'react'
 import type { WorkspaceId } from '@/types/workspace'
 import {
   fetchAnalyticsComparisons,
@@ -7,117 +7,114 @@ import {
   fetchAnalyticsSummary,
   fetchAnalyticsTimeSeries,
 } from '../services/analyticsApi'
-import type { AnalyticsFilterParams } from '../types'
+import type {
+  AnalyticsComparisonsResponse,
+  AnalyticsCountriesResponse,
+  AnalyticsFilterParams,
+  AnalyticsSkuRankingsResponse,
+  AnalyticsSummaryResponse,
+  AnalyticsTimeSeriesResponse,
+} from '../types'
 
-/** TanStack Query hooks for M06 Business Intelligence endpoints. */
+interface AnalyticsBundleState {
+  summary: AnalyticsSummaryResponse | undefined
+  timeseries: AnalyticsTimeSeriesResponse | undefined
+  countries: AnalyticsCountriesResponse | undefined
+  rankings: AnalyticsSkuRankingsResponse | undefined
+  comparisons: AnalyticsComparisonsResponse | undefined
+  isLoading: boolean
+  error: unknown
+}
+
 export function useAnalyticsBundle(
   params: AnalyticsFilterParams,
   workspace: WorkspaceId,
   enabled: boolean
 ) {
-  const summaryParams: AnalyticsFilterParams = {
-    source_origin: params.source_origin,
-    start_date: params.start_date,
-    end_date: params.end_date,
-    country: params.country,
-    category_id: params.category_id,
-    stock_code: params.stock_code,
-  }
-
-  const timeSeriesParams: AnalyticsFilterParams = {
-    ...summaryParams,
-    granularity: params.granularity || 'month',
-  }
-
-  const countriesParams: AnalyticsFilterParams = {
-    source_origin: params.source_origin,
-    start_date: params.start_date,
-    end_date: params.end_date,
-    category_id: params.category_id,
-    stock_code: params.stock_code,
-    limit: params.limit || 10,
-  }
-
-  const skuRankingsParams: AnalyticsFilterParams = {
-    ...summaryParams,
-    order: params.order || 'top',
-    sort_by: params.sort_by || 'revenue',
-    page: params.page || 1,
-    page_size: params.page_size || 12,
-  }
-
-  const comparisonsParams: AnalyticsFilterParams = {
-    source_origin: params.source_origin,
-    period_type: params.period_type || 'mom',
-    end_date: params.end_date,
-    country: params.country,
-    category_id: params.category_id,
-    stock_code: params.stock_code,
-  }
-
-  const summaryQuery = useQuery({
-    queryKey: ['m06', 'summary', summaryParams, workspace],
-    queryFn: () => fetchAnalyticsSummary(summaryParams, workspace),
-    enabled,
+  const [state, setState] = useState<AnalyticsBundleState>({
+    summary: undefined,
+    timeseries: undefined,
+    countries: undefined,
+    rankings: undefined,
+    comparisons: undefined,
+    isLoading: enabled,
+    error: null,
   })
 
-  const timeSeriesQuery = useQuery({
-    queryKey: ['m06', 'timeseries', timeSeriesParams, workspace],
-    queryFn: () => fetchAnalyticsTimeSeries(timeSeriesParams, workspace),
-    enabled,
-  })
+  const serializedParams = JSON.stringify(params)
 
-  const countriesQuery = useQuery({
-    queryKey: ['m06', 'countries', countriesParams, workspace],
-    queryFn: () => fetchAnalyticsCountries(countriesParams, workspace),
-    enabled,
-  })
+  const load = useCallback(async () => {
+    if (!enabled) {
+      setState((prev) => ({ ...prev, isLoading: false }))
+      return
+    }
+    const parsed: AnalyticsFilterParams = JSON.parse(serializedParams)
+    setState((prev) => ({ ...prev, isLoading: true, error: null }))
+    try {
+      const summaryParams: AnalyticsFilterParams = {
+        source_origin: parsed.source_origin,
+        start_date: parsed.start_date,
+        end_date: parsed.end_date,
+        country: parsed.country,
+        category_id: parsed.category_id,
+        stock_code: parsed.stock_code,
+      }
+      const [summary, timeseries, countries, rankings, comparisons] = await Promise.all([
+        fetchAnalyticsSummary(summaryParams, workspace),
+        fetchAnalyticsTimeSeries({ ...summaryParams, granularity: parsed.granularity || 'month' }, workspace),
+        fetchAnalyticsCountries(
+          {
+            source_origin: parsed.source_origin,
+            start_date: parsed.start_date,
+            end_date: parsed.end_date,
+            category_id: parsed.category_id,
+            stock_code: parsed.stock_code,
+            limit: parsed.limit || 10,
+          },
+          workspace
+        ),
+        fetchAnalyticsSkuRankings(
+          {
+            ...summaryParams,
+            order: parsed.order || 'top',
+            sort_by: parsed.sort_by || 'revenue',
+            page: parsed.page || 1,
+            page_size: parsed.page_size || 12,
+          },
+          workspace
+        ),
+        fetchAnalyticsComparisons(
+          {
+            source_origin: parsed.source_origin,
+            period_type: parsed.period_type || 'mom',
+            end_date: parsed.end_date,
+            country: parsed.country,
+            category_id: parsed.category_id,
+            stock_code: parsed.stock_code,
+          },
+          workspace
+        ),
+      ])
+      setState({
+        summary,
+        timeseries,
+        countries,
+        rankings,
+        comparisons,
+        isLoading: false,
+        error: null,
+      })
+    } catch (err) {
+      setState((prev) => ({ ...prev, isLoading: false, error: err }))
+    }
+  }, [serializedParams, workspace, enabled])
 
-  const skuRankingsQuery = useQuery({
-    queryKey: ['m06', 'sku-rankings', skuRankingsParams, workspace],
-    queryFn: () => fetchAnalyticsSkuRankings(skuRankingsParams, workspace),
-    enabled,
-  })
-
-  const comparisonsQuery = useQuery({
-    queryKey: ['m06', 'comparisons', comparisonsParams, workspace],
-    queryFn: () => fetchAnalyticsComparisons(comparisonsParams, workspace),
-    enabled,
-  })
-
-  const isLoading =
-    summaryQuery.isLoading ||
-    timeSeriesQuery.isLoading ||
-    countriesQuery.isLoading ||
-    skuRankingsQuery.isLoading ||
-    comparisonsQuery.isLoading
-
-  const error =
-    summaryQuery.error ||
-    timeSeriesQuery.error ||
-    countriesQuery.error ||
-    skuRankingsQuery.error ||
-    comparisonsQuery.error ||
-    null
-
-  const refetchAll = async () => {
-    await Promise.all([
-      summaryQuery.refetch(),
-      timeSeriesQuery.refetch(),
-      countriesQuery.refetch(),
-      skuRankingsQuery.refetch(),
-      comparisonsQuery.refetch(),
-    ])
-  }
+  useEffect(() => {
+    void load()
+  }, [load])
 
   return {
-    summary: summaryQuery.data,
-    timeseries: timeSeriesQuery.data,
-    countries: countriesQuery.data,
-    rankings: skuRankingsQuery.data,
-    comparisons: comparisonsQuery.data,
-    isLoading,
-    error,
-    refetchAll,
+    ...state,
+    refetchAll: load,
   }
 }

@@ -1,14 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ShieldAlert } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { Button, Input, Modal } from '@/components/shared'
 import type { LifecycleSkuSummary } from '../types'
 
 interface DiscontinueConfirmModalProps {
@@ -54,20 +46,17 @@ export function DiscontinueConfirmModal({
   }
 
   return (
-    <Dialog open={sku !== null} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Confirm Manual Product Discontinuation</DialogTitle>
-          <DialogDescription>
-            {sku && (
-              <>
-                Transition SKU <code className="font-mono font-semibold">{sku.stock_code}</code> (
-                {sku.description}) from <strong>{sku.lifecycle_stage}</strong> to{' '}
-                <strong>Discontinued</strong>.
-              </>
-            )}
-          </DialogDescription>
-        </DialogHeader>
+    <Modal
+      open={sku !== null}
+      onClose={onCancel}
+      title="Confirm Manual Product Discontinuation"
+      description={
+        sku
+          ? `Transition SKU ${sku.stock_code} (${sku.description}) from ${sku.lifecycle_stage} to Discontinued.`
+          : undefined
+      }
+    >
+      <div className="space-y-4">
 
         <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
@@ -138,7 +127,7 @@ export function DiscontinueConfirmModal({
             </Button>
           </div>
         </form>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </Modal>
   )
 }

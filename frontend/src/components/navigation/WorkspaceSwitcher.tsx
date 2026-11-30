@@ -1,48 +1,54 @@
-import { ChevronDown, Check, Layers } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { useNavigate, useParams } from 'react-router-dom'
+import { useWorkspace } from '@/contexts/WorkspaceContext'
+import type { NavItemId, WorkspaceId } from '@/types/workspace'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
-import { WORKSPACES, getWorkspaceById } from '@/utils/modules'
+  WORKSPACES,
+  getVisibleCoreModules,
+  getVisibleSupportingCapabilities,
+} from '@/utils/modules'
 
-/**
- * In-header workspace context switcher (SYS-01).
- * Updates UI navigation focus only; does not perform login or security authorization.
- */
 export function WorkspaceSwitcher() {
-  const activeWorkspace = useWorkspaceStore((state) => state.activeWorkspace)
-  const setWorkspace = useWorkspaceStore((state) => state.setWorkspace)
-  const current = getWorkspaceById(activeWorkspace)
+  const { activeWorkspace, setWorkspace } = useWorkspace()
+  const navigate = useNavigate()
+  const { moduleId } = useParams<{ moduleId?: string }>()
+
+  const handleChange = (nextWorkspace: WorkspaceId) => {
+    setWorkspace(nextWorkspace)
+
+    if (!moduleId) return
+
+    if (moduleId === 'user-management' && nextWorkspace !== 'store_manager') {
+      navigate('/dashboard')
+      return
+    }
+
+    const visibleCore = getVisibleCoreModules(nextWorkspace)
+    const visibleSys = getVisibleSupportingCapabilities(nextWorkspace)
+    const currentId = moduleId as NavItemId
+    const isStillVisible =
+      visibleCore.some((m) => m.id === currentId) ||
+      visibleSys.some((s) => s.id === currentId)
+
+    if (!isStillVisible) {
+      navigate('/dashboard')
+    }
+  }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2">
-          <Layers className="h-4 w-4 text-primary" />
-          <span>{current.label}</span>
-          <ChevronDown className="h-3.5 w-3.5 opacity-70" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuLabel>Switch Workspace (UI Context)</DropdownMenuLabel>
-        <DropdownMenuSeparator />
+    <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+      <span className="hidden xl:inline">Workspace:</span>
+      <select
+        aria-label="Switch workspace"
+        value={activeWorkspace}
+        onChange={(e) => handleChange(e.target.value as WorkspaceId)}
+        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-blue-900"
+      >
         {WORKSPACES.map((ws) => (
-          <DropdownMenuItem
-            key={ws.id}
-            onClick={() => setWorkspace(ws.id)}
-            className="flex items-center justify-between"
-          >
-            <span>{ws.label}</span>
-            {ws.id === activeWorkspace && <Check className="h-4 w-4 text-primary" />}
-          </DropdownMenuItem>
+          <option key={ws.id} value={ws.id}>
+            {ws.label}
+          </option>
         ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </select>
+    </label>
   )
 }
