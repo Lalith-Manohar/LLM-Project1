@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import re
 from typing import Optional, Union
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -71,10 +72,26 @@ class Settings(BaseSettings):
             )
 
         parsed = make_url(raw_url)
+        if parsed.get_backend_name() != "mysql":
+            raise ValueError(
+                f"Unsafe TEST_DATABASE_URL: MySQL driver required, got '{parsed.drivername}'."
+            )
+
         test_db = (parsed.database or "").strip().lower()
         dev_db = self.DB_NAME.strip().lower()
         if not test_db:
             raise ValueError("TEST_DATABASE_URL must specify a dedicated test database name.")
+
+        tokens = {tok for tok in re.split(r"[^a-z0-9]+", test_db) if tok}
+        unsafe_tokens = ("prod", "production", "staging", "stage", "live")
+        if any(
+            tok in unsafe_tokens
+            or re.match(r"^(prod|production|staging|stage|live)\d+$", tok)
+            for tok in tokens
+        ):
+            raise RuntimeError(
+                f"Unsafe TEST_DATABASE_URL: production-like database name '{parsed.database}' rejected."
+            )
 
         local_aliases = {"localhost", "127.0.0.1", "::1"}
         test_host = (parsed.host or "").strip().lower()
@@ -88,6 +105,12 @@ class Settings(BaseSettings):
             raise RuntimeError(
                 f"Unsafe TEST_DATABASE_URL: target database '{parsed.database}' matches "
                 f"development DB_NAME '{self.DB_NAME}'."
+            )
+
+        if "test" not in tokens:
+            raise RuntimeError(
+                f"Unsafe TEST_DATABASE_URL: database name '{parsed.database}' must contain "
+                "'test' as a distinct token."
             )
         return raw_url
 
@@ -105,3 +128,27 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+DESTRUCTIVE_MYSQL_TESTS_ENV_VAR = "NEXORA_ALLOW_DESTRUCTIVE_MYSQL_TESTS"
+
+
+def require_destructive_mysql_test_url(
+    explicit_url: Optional[str] = None,
+    *,
+    allow_destructive: Optional[str] = None,
+    settings_obj: Optional[Settings] = None,
+) -> str:
+    """Validate explicit destructive-test opt-in and test DB URL before migrations."""
+    opt_in = (
+        os.getenv(DESTRUCTIVE_MYSQL_TESTS_ENV_VAR)
+        if allow_destructive is None
+        else allow_destructive
+    )
+    if opt_in != "1":
+        raise RuntimeError(
+            f"Destructive MySQL integration tests are disabled by default. "
+            f"Set {DESTRUCTIVE_MYSQL_TESTS_ENV_VAR}=1 to explicitly allow "
+            f"Alembic downgrade/upgrade against TEST_DATABASE_URL."
+        )
+    cfg = settings_obj or settings
+    return cfg.get_test_database_url(explicit_url)
