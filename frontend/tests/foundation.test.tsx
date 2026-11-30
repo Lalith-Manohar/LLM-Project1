@@ -131,7 +131,11 @@ describe('NEXORA Shared Frontend Skeleton', () => {
   it('routes all 18 modules (preserving M06/M08 views and neutral placeholders for others)', () => {
     for (const mod of CORE_MODULES) {
       const view = renderApp(`/dashboard/${mod.id}`, 'store_manager')
-      if (mod.id === 'M06') {
+      if (mod.id === 'M01') {
+        expect(
+          screen.getByRole('heading', { name: 'M01 — Product Management' })
+        ).toBeInTheDocument()
+      } else if (mod.id === 'M06') {
         expect(screen.getByRole('heading', { name: 'Business Intelligence' })).toBeInTheDocument()
       } else if (mod.id === 'M08') {
         expect(screen.getByRole('heading', { name: 'Product Lifecycle Intelligence' })).toBeInTheDocument()
