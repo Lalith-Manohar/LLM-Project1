@@ -1,25 +1,24 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { AppRouter } from '@/app/router/AppRouter'
+import { ThemeProvider } from '@/contexts/ThemeContext'
+import { WorkspaceProvider } from '@/contexts/WorkspaceContext'
 import { ProductLifecycleView } from '@/features/M08-ProductLifecycle'
 import { apiClient } from '@/services/api/client'
-import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
 
 function renderWithProviders(ui: React.ReactElement) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
   return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter>{ui}</MemoryRouter>
-    </QueryClientProvider>
+    <ThemeProvider initialTheme="light">
+      <WorkspaceProvider initialWorkspace="store_manager">
+        <MemoryRouter>{ui}</MemoryRouter>
+      </WorkspaceProvider>
+    </ThemeProvider>
   )
 }
 
 function mockM08Apis() {
-  vi.spyOn(apiClient, 'get').mockImplementation((url: string) => {
+  const getMockResponse = (url: string): Promise<{ data: unknown }> => {
     if (url === '/api/v1/intelligence/lifecycle') {
       return Promise.resolve({
         data: {
@@ -171,13 +170,16 @@ function mockM08Apis() {
       })
     }
     return Promise.resolve({ data: { status: 'healthy', service: 'backend', version: '0.1.0' } })
+  }
+  vi.spyOn(apiClient, 'get').mockImplementation((rawUrl: string) => {
+    const cleanUrl = rawUrl.split('?')[0]
+    return getMockResponse(cleanUrl).then((res) => res.data)
   })
 }
 
 describe('M08 Product Lifecycle Intelligence Feature', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
-    useWorkspaceStore.setState({ activeWorkspace: 'store_manager', activeNavItem: 'M08' })
   })
 
   it('renders 5 canonical stages, portfolio table, dead-stock INR valuation, and settings', async () => {
@@ -206,34 +208,32 @@ describe('M08 Product Lifecycle Intelligence Feature', () => {
   it('requires explicit confirmation modal + reason for manual Discontinued and sends PATCH', async () => {
     mockM08Apis()
     const patchSpy = vi.spyOn(apiClient, 'patch').mockResolvedValue({
-      data: {
+      product_id: 4,
+      stock_code: 'SKU-DORMANT-04',
+      previous_stage: 'Decline',
+      lifecycle_stage: 'Discontinued',
+      snapshot: {
+        id: 99,
         product_id: 4,
         stock_code: 'SKU-DORMANT-04',
-        previous_stage: 'Decline',
         lifecycle_stage: 'Discontinued',
-        snapshot: {
-          id: 99,
-          product_id: 4,
-          stock_code: 'SKU-DORMANT-04',
-          lifecycle_stage: 'Discontinued',
-          previous_stage: 'Decline',
-          rolling_velocity: '0.0000',
-          order_frequency: '0.0000',
-          sku_age_days: 300,
-          days_since_last_sale: 150,
-          is_dormant_stock: true,
-          trigger_type: 'manual_discontinued',
-          applied_settings_snapshot: {},
-          selected_workspace: 'store_manager',
-          action_source: 'UI',
-          operator_ref: null,
-          evaluated_at: '2026-11-27T00:00:00Z',
-        },
-        audit_log_id: 10,
-        excl_04_notice: 'Zero markdowns triggered.',
-        workspace_context: 'Store Manager (Admin)',
-        correlation_id: 'corr-m08',
+        previous_stage: 'Decline',
+        rolling_velocity: '0.0000',
+        order_frequency: '0.0000',
+        sku_age_days: 300,
+        days_since_last_sale: 150,
+        is_dormant_stock: true,
+        trigger_type: 'manual_discontinued',
+        applied_settings_snapshot: {},
+        selected_workspace: 'store_manager',
+        action_source: 'UI',
+        operator_ref: null,
+        evaluated_at: '2026-11-27T00:00:00Z',
       },
+      audit_log_id: 10,
+      excl_04_notice: 'Zero markdowns triggered.',
+      workspace_context: 'Store Manager (Admin)',
+      correlation_id: 'corr-m08',
     })
 
     renderWithProviders(<ProductLifecycleView />)
@@ -265,28 +265,29 @@ describe('M08 Product Lifecycle Intelligence Feature', () => {
 
   it('hides M08 from Finance Staff in /dashboard navigation and hides Discontinue button in Inventory Staff', async () => {
     mockM08Apis()
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/dashboard']}>
-          <AppRouter />
-        </MemoryRouter>
-      </QueryClientProvider>
+      <ThemeProvider initialTheme="light">
+        <WorkspaceProvider initialWorkspace="store_manager">
+          <MemoryRouter initialEntries={['/dashboard/M08']}>
+            <AppRouter />
+          </MemoryRouter>
+        </WorkspaceProvider>
+      </ThemeProvider>
     )
 
     await waitFor(() => expect(screen.getByText('SKU-DORMANT-04')).toBeInTheDocument())
 
     // Inventory Staff sees M08 but CANNOT discontinue
-    act(() => {
-      useWorkspaceStore.getState().setWorkspace('inventory_staff')
+    fireEvent.change(screen.getByLabelText('Switch workspace'), {
+      target: { value: 'inventory_staff' },
     })
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Discontinue' })).not.toBeInTheDocument()
     })
 
     // Finance Staff does NOT have M08 in navigation (falls back away from M08)
-    act(() => {
-      useWorkspaceStore.getState().setWorkspace('finance_staff')
+    fireEvent.change(screen.getByLabelText('Switch workspace'), {
+      target: { value: 'finance_staff' },
     })
     expect(screen.queryByText('Product Lifecycle Intelligence')).not.toBeInTheDocument()
   })

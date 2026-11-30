@@ -1,12 +1,35 @@
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { fetchHealthStatus } from '@/services/api/healthApi'
+import type { HealthResponse } from '@/types/api'
 
-/** Lightweight TanStack Query hook polling FastAPI liveness (GET /health). */
-export function useBackendHealth() {
-  return useQuery({
-    queryKey: ['backend-health'],
-    queryFn: fetchHealthStatus,
-    retry: 1,
-    refetchOnWindowFocus: false,
+interface BackendHealthState {
+  data: HealthResponse | null
+  isLoading: boolean
+  isError: boolean
+}
+
+export function useBackendHealth(): BackendHealthState {
+  const [state, setState] = useState<BackendHealthState>({
+    data: null,
+    isLoading: true,
+    isError: false,
   })
+
+  useEffect(() => {
+    let active = true
+
+    fetchHealthStatus()
+      .then((data) => {
+        if (active) setState({ data, isLoading: false, isError: false })
+      })
+      .catch(() => {
+        if (active) setState({ data: null, isLoading: false, isError: true })
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  return state
 }

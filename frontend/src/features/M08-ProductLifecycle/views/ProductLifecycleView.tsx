@@ -1,18 +1,22 @@
 import { useState } from 'react'
 import { Activity, Download, History, Play, RefreshCw } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import {
-  Table,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
   TableBody,
   TableCell,
+  TableElement as Table,
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table'
-import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
+} from '@/components/shared'
+import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { getWorkspaceById } from '@/utils/modules'
 import { DiscontinueConfirmModal } from '../components/DiscontinueConfirmModal'
 import { LifecycleSettingsPanel } from '../components/LifecycleSettingsPanel'
@@ -72,7 +76,7 @@ function safeCsvCell(value: unknown): string {
 }
 
 export function ProductLifecycleView() {
-  const activeWorkspace = useWorkspaceStore((state) => state.activeWorkspace)
+  const { activeWorkspace } = useWorkspace()
   const workspaceDef = getWorkspaceById(activeWorkspace)
   const isStoreManager = activeWorkspace === 'store_manager'
 

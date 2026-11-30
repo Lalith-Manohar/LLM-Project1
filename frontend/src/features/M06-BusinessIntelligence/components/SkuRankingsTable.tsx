@@ -1,14 +1,18 @@
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
-  Table,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
   TableBody,
   TableCell,
+  TableElement as Table,
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table'
+} from '@/components/shared'
 import type { SkuRankingOrder, SkuRankingSortBy, SourceSkuRankingBlock } from '../types'
 import { formatCurrencyAmount, formatMetricNumber } from '../utils/formatters'
 

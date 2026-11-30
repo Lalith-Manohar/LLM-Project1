@@ -1,10 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { AlertCircle, BarChart3, Download, RefreshCw, ShieldCheck } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input } from '@/components/shared'
+import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { getWorkspaceById } from '@/utils/modules'
 import { CountryBarChart, SalesTrendChart } from '../components/BiCharts'
 import { KpiSummaryGrid } from '../components/KpiSummaryGrid'
@@ -38,7 +35,7 @@ const WORKSPACE_M06_SCOPE: Record<string, string> = {
 }
 
 export function BusinessIntelligenceView() {
-  const activeWorkspace = useWorkspaceStore((state) => state.activeWorkspace)
+  const { activeWorkspace } = useWorkspace()
   const workspaceDef = getWorkspaceById(activeWorkspace)
 
   // Draft filter inputs & applied filter state

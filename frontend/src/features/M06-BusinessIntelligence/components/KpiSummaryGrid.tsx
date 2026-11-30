@@ -1,5 +1,4 @@
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/shared'
 import type { SourceKpiBlock } from '../types'
 import { formatCurrencyAmount, formatMetricNumber } from '../utils/formatters'
 

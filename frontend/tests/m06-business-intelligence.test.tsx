@@ -1,26 +1,25 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { AppRouter } from '@/app/router/AppRouter'
+import { ThemeProvider } from '@/contexts/ThemeContext'
+import { WorkspaceProvider } from '@/contexts/WorkspaceContext'
 import { BusinessIntelligenceView } from '@/features/M06-BusinessIntelligence'
 import { buildFormulaSafeCsv, neutralizeCsvCell } from '@/features/M06-BusinessIntelligence/utils/formatters'
 import { apiClient } from '@/services/api/client'
-import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
 
 function renderWithProviders(ui: React.ReactElement) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
   return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter>{ui}</MemoryRouter>
-    </QueryClientProvider>
+    <ThemeProvider initialTheme="light">
+      <WorkspaceProvider initialWorkspace="store_manager">
+        <MemoryRouter>{ui}</MemoryRouter>
+      </WorkspaceProvider>
+    </ThemeProvider>
   )
 }
 
 function mockM06SuccessResponses() {
-  return vi.spyOn(apiClient, 'get').mockImplementation((url: string) => {
+  const getMockResponse = (url: string): Promise<{ data: unknown }> => {
     if (url === '/api/v1/analytics/summary') {
       return Promise.resolve({
         data: {
@@ -242,13 +241,16 @@ function mockM06SuccessResponses() {
       })
     }
     return Promise.resolve({ data: { status: 'healthy', service: 'backend', version: '0.1.0' } })
+  }
+  return vi.spyOn(apiClient, 'get').mockImplementation((rawUrl: string) => {
+    const cleanUrl = rawUrl.split('?')[0]
+    return getMockResponse(cleanUrl).then((res) => res.data)
   })
 }
 
 describe('M06 Business Intelligence Feature', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
-    useWorkspaceStore.setState({ activeWorkspace: 'store_manager', activeNavItem: 'M06' })
   })
 
   it('renders separated GBP and INR blocks, empty operational state, and SKU rankings', async () => {
@@ -293,13 +295,14 @@ describe('M06 Business Intelligence Feature', () => {
 
   it('integrates inside /dashboard across all 4 workspaces', async () => {
     mockM06SuccessResponses()
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/dashboard']}>
-          <AppRouter />
-        </MemoryRouter>
-      </QueryClientProvider>
+      <ThemeProvider initialTheme="light">
+        <WorkspaceProvider initialWorkspace="store_manager">
+          <MemoryRouter initialEntries={['/dashboard/M06']}>
+            <AppRouter />
+          </MemoryRouter>
+        </WorkspaceProvider>
+      </ThemeProvider>
     )
     await waitFor(() => expect(screen.getByText('85123A')).toBeInTheDocument())
   })
