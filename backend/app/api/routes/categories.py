@@ -14,6 +14,7 @@ from app.schemas.category import (
     CategoryUpdate,
     PaginatedCategoryResponse,
 )
+from app.services.audit_service import audit_service
 from app.services.category_service import (
     CategoryConflictError,
     CategoryNotFoundError,
@@ -37,11 +38,8 @@ _WORKSPACE_MAP = {
 
 
 def get_audit_service() -> AuditServiceProtocol:
-    """Dependency placeholder for SYS-02 AuditServiceProtocol until SYS-02 is wired."""
-    raise HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail="SYS-02 audit service is not yet configured.",
-    )
+    """Return concrete SYS-02 AuditService provider."""
+    return audit_service
 
 
 def _normalize_workspace_header(raw_header: Optional[str]) -> Optional[str]:

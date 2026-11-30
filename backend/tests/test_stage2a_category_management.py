@@ -120,7 +120,13 @@ def api_client(sqlite_session_factory):
         finally:
             db.close()
 
+    from fastapi import HTTPException
+
+    def missing_sys02():
+        raise HTTPException(status_code=503, detail="SYS-02 audit service is not yet configured.")
+
     app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_audit_service] = missing_sys02
     app.dependency_overrides[get_audit_service] = lambda: fake_audit
     try:
         yield TestClient(app), fake_audit, sqlite_session_factory
@@ -355,7 +361,13 @@ def test_missing_sys02_dependency_returns_503_explicitly(sqlite_session_factory)
         finally:
             db.close()
 
+    from fastapi import HTTPException
+
+    def missing_sys02():
+        raise HTTPException(status_code=503, detail="SYS-02 audit service is not yet configured.")
+
     app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_audit_service] = missing_sys02
     try:
         client = TestClient(app)
         resp = client.post("/api/v1/categories", json={"name": "Test503"})

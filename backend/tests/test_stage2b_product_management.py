@@ -275,7 +275,13 @@ def api_client(sqlite_session_factory):
         finally:
             db.close()
 
+    from fastapi import HTTPException
+
+    def missing_m09():
+        raise HTTPException(status_code=503, detail="M09 inventory initializer is not yet configured.")
+
     app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_inventory_initializer] = missing_m09
     app.dependency_overrides[get_inventory_initializer] = lambda: fake_inv
     app.dependency_overrides[get_audit_service] = lambda: fake_audit
     app.dependency_overrides[get_fractional_policy_checker] = lambda: fake_checker
@@ -429,7 +435,13 @@ def test_fractional_policy_toggle_dependencies_and_bounds(sqlite_session_factory
         finally:
             db.close()
 
+    from fastapi import HTTPException
+
+    def missing_m09():
+        raise HTTPException(status_code=503, detail="M09 inventory initializer is not yet configured.")
+
     app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_inventory_initializer] = missing_m09
     app.dependency_overrides[get_inventory_initializer] = lambda: inv
     app.dependency_overrides[get_audit_service] = lambda: audit
     try:
@@ -439,7 +451,8 @@ def test_fractional_policy_toggle_dependencies_and_bounds(sqlite_session_factory
             json={"stock_code": "FRAC-1", "description": "Bulk Sugar", "allow_fractional_qty": True},
         ).json()
 
-        # Without M09 FractionalPolicyCheckerProtocol configured -> 503 (never silently bypassed)
+        # When M09 FractionalPolicyCheckerProtocol is unavailable -> 503 (never silently bypassed)
+        app.dependency_overrides[get_fractional_policy_checker] = lambda: None
         resp_503 = client.put(
             f"/api/v1/products/{p['id']}",
             json={"description": "Bulk Sugar", "allow_fractional_qty": False, "current_unit_price": "10.00"},
@@ -609,7 +622,13 @@ def test_missing_m09_or_sys02_returns_503(sqlite_session_factory):
         finally:
             db.close()
 
+    from fastapi import HTTPException
+
+    def missing_m09():
+        raise HTTPException(status_code=503, detail="M09 inventory initializer is not yet configured.")
+
     app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_inventory_initializer] = missing_m09
     try:
         client = TestClient(app)
         resp = client.post("/api/v1/products", json={"stock_code": "X1", "description": "No M09"})
