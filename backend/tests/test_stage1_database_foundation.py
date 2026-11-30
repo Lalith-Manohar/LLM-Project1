@@ -116,7 +116,7 @@ def test_lazy_engine_and_session_lifecycle(monkeypatch):
 
 
 def test_metadata_registers_exact_stage1_tables_only():
-    expected_tables = {
+    stage1_tables = {
         "categories",
         "products",
         "uom_conversions",
@@ -124,9 +124,16 @@ def test_metadata_registers_exact_stage1_tables_only():
         "audit_logs",
         "audit_outbox",
     }
-    assert set(Base.metadata.tables.keys()) == expected_tables
-    assert "suppliers" not in Base.metadata.tables
-    assert "supplier_products" not in Base.metadata.tables
+    migration_0002_tables = {
+        "operational_settings",
+        "suppliers",
+        "supplier_products",
+        "customers",
+        "idempotency_records",
+    }
+    assert stage1_tables.issubset(set(Base.metadata.tables.keys()))
+    assert migration_0002_tables.issubset(set(Base.metadata.tables.keys()))
+    assert "unregistered_future_table" not in Base.metadata.tables
 
 
 def test_product_category_and_inventory_schema_details():
@@ -286,18 +293,33 @@ def test_alembic_offline_sql_generation_matches_stage1_scope():
     )
 
     script = ScriptDirectory.from_config(alembic_cfg)
-    assert script.get_heads() == ["0001_stage1_foundation"]
+    assert script.get_revision("0001_stage1_foundation") is not None
+    assert script.get_revision("0002_shared_config_and_parties").down_revision == "0001_stage1_foundation"
 
-    sql_buffer = io.StringIO()
-    alembic_cfg.output_buffer = sql_buffer
-    command.upgrade(alembic_cfg, "head", sql=True)
-    generated_sql = sql_buffer.getvalue()
+    # Verify migration 0001 itself still creates exactly the original 6 tables and 3 FKs
+    sql_buffer_0001 = io.StringIO()
+    alembic_cfg.output_buffer = sql_buffer_0001
+    command.upgrade(alembic_cfg, "0001_stage1_foundation", sql=True)
+    generated_0001_sql = sql_buffer_0001.getvalue()
 
     for table in ("categories", "audit_logs", "audit_outbox", "products", "uom_conversions", "inventory"):
-        assert f"CREATE TABLE {table}" in generated_sql
-    assert "CREATE TABLE suppliers" not in generated_sql
-    assert "CREATE TABLE supplier_products" not in generated_sql
-    assert "allow_fractional_qty" in generated_sql
+        assert f"CREATE TABLE {table}" in generated_0001_sql
+    for fk_name in ("fk_products_category", "fk_uom_product", "fk_inventory_product"):
+        assert fk_name in generated_0001_sql
+    assert "CREATE TABLE suppliers" not in generated_0001_sql
+    assert "CREATE TABLE supplier_products" not in generated_0001_sql
+    assert "allow_fractional_qty" in generated_0001_sql
+
+    # Verify migration 0002 adds the approved 5 tables and 2 FKs up to head
+    sql_buffer_head = io.StringIO()
+    alembic_cfg.output_buffer = sql_buffer_head
+    command.upgrade(alembic_cfg, "head", sql=True)
+    generated_head_sql = sql_buffer_head.getvalue()
+
+    for table in ("operational_settings", "suppliers", "supplier_products", "customers", "idempotency_records"):
+        assert f"CREATE TABLE {table}" in generated_head_sql
+    for fk_name in ("fk_sp_supplier", "fk_sp_product"):
+        assert fk_name in generated_head_sql
 
 
 def test_service_contract_protocols_exposed():

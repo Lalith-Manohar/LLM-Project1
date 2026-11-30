@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     # Explicit integration test database URL (never falls back silently to DB_NAME)
     TEST_DATABASE_URL: Optional[str] = None
 
+    # In-process dev outbox worker is strictly disabled by default; production uses CLI worker.
+    ENABLE_DEV_OUTBOX_WORKER: bool = False
+
     def get_database_url(self) -> URL:
         """Build a PyMySQL utf8mb4 connection URL safely without exposing credentials in logs."""
         return URL.create(
