@@ -135,6 +135,18 @@ describe('NEXORA Shared Frontend Skeleton', () => {
         expect(
           screen.getByRole('heading', { name: 'M01 — Product Management' })
         ).toBeInTheDocument()
+      } else if (mod.id === 'M02') {
+        expect(
+          screen.getByRole('heading', { name: 'M02 — Supplier Management' })
+        ).toBeInTheDocument()
+      } else if (mod.id === 'M04') {
+        expect(
+          screen.getByRole('heading', { name: 'M04 — Sales Management' })
+        ).toBeInTheDocument()
+      } else if (mod.id === 'M05') {
+        expect(
+          screen.getByRole('heading', { name: 'M05 — Order Management' })
+        ).toBeInTheDocument()
       } else if (mod.id === 'M06') {
         expect(screen.getByRole('heading', { name: 'Business Intelligence' })).toBeInTheDocument()
       } else if (mod.id === 'M08') {
