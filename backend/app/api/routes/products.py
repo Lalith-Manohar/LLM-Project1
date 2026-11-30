@@ -22,6 +22,10 @@ from app.services.contracts import (
     FractionalPolicyCheckerProtocol,
     InventoryInitializerProtocol,
 )
+from app.services.inventory_foundation import (
+    m09_fractional_policy_checker,
+    m09_inventory_initializer,
+)
 from app.services.product_service import (
     FractionalCheckerUnavailableError,
     ProductCategoryNotFoundError,
@@ -35,16 +39,13 @@ router = APIRouter(prefix="/products", tags=["Products"])
 
 
 def get_inventory_initializer() -> InventoryInitializerProtocol:
-    """Dependency placeholder for M09 InventoryInitializerProtocol until M09 is wired."""
-    raise HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail="M09 inventory initializer is not yet configured.",
-    )
+    """Return concrete M09 InventoryInitializer provider."""
+    return m09_inventory_initializer
 
 
 def get_fractional_policy_checker() -> Optional[FractionalPolicyCheckerProtocol]:
-    """Optional dependency placeholder for M09/M05 fractional balance/commitment checks."""
-    return None
+    """Return concrete M09 FractionalPolicyChecker provider."""
+    return m09_fractional_policy_checker
 
 
 @router.get(
