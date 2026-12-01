@@ -420,6 +420,7 @@ def reverse_fulfillment(
             .order_by(OrderFulfillmentItem.id.asc())
         ).scalars().all()
     )
+    reversal_movements = []
     for fi in fitems:
         oi = session.execute(select(OrderItem).where(OrderItem.id == fi.order_item_id).with_for_update()).scalar_one()
         inv = session.execute(select(Inventory).where(Inventory.product_id == oi.product_id).with_for_update()).scalar_one()
@@ -430,21 +431,21 @@ def reverse_fulfillment(
         inv.last_stock_update = tx_now
         oi.fulfilled_quantity = Decimal(str(oi.fulfilled_quantity)) - Decimal(str(fi.quantity_fulfilled))
         oi.base_uom_fulfilled_quantity = Decimal(str(oi.base_uom_fulfilled_quantity)) - delta
-        session.add(
-            InventoryMovement(
-                product_id=oi.product_id,
-                movement_type="fulfillment_reversal",
-                quantity_delta=delta,
-                previous_quantity=prev_phys,
-                resulting_quantity=inv.current_quantity,
-                reference_type="order_fulfillment",
-                reference_id=ful.id,
-                reason=payload.reason,
-                selected_workspace=workspace,
-                action_source="UI",
-                operator_ref=payload.operator_ref,
-            )
+        mv = InventoryMovement(
+            product_id=oi.product_id,
+            movement_type="fulfillment_reversal",
+            quantity_delta=delta,
+            previous_quantity=prev_phys,
+            resulting_quantity=inv.current_quantity,
+            reference_type="order_fulfillment",
+            reference_id=ful.id,
+            reason=payload.reason,
+            selected_workspace=workspace,
+            action_source="UI",
+            operator_ref=payload.operator_ref,
         )
+        session.add(mv)
+        reversal_movements.append(mv)
 
     _compensate_fulfillment_transaction(
         session,
@@ -470,12 +471,16 @@ def reverse_fulfillment(
 
     emit_order_tier1(
         session,
-        action="FULFILLMENT_REVERSED",
+        action="ORDER_FULFILLMENT_REVERSED",
         entity_id=str(order.id),
         workspace=workspace,
         operator_ref=payload.operator_ref,
         idempotency_key=payload.idempotency_key,
-        after_values={"reversed_fulfillment_id": ful.id, "order_status": order.order_status},
+        after_values={
+            "reversed_fulfillment_id": ful.id,
+            "movement_ids": [mv.id for mv in reversal_movements],
+            "order_status": order.order_status,
+        },
     )
     idempotency_service.record_completed(
         session,

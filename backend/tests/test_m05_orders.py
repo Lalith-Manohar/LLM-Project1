@@ -2,6 +2,7 @@
 
 from decimal import Decimal
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy import create_engine, event, select, text
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -9,11 +10,17 @@ from sqlalchemy.pool import StaticPool
 from app.core.provenance import RequestProvenance
 from app.db.session import get_db
 from app.main import app
+from app.models.audit import AuditLog
 from app.models.customer import Customer
 from app.models.inventory import Inventory
+from app.models.inventory_movement import InventoryMovement
+from app.models.order import OrderFulfillment
 from app.models.product import Product
 from app.repositories.analytics_repository import SqlAlchemyAnalyticsRepository
+from app.schemas.order import OrderReverseFulfillmentRequest
+from app.services import order_service
 from app.services.analytics_service import AnalyticsService
+from app.services.audit_service import audit_service
 
 
 def _sqlite_m05_session_factory() -> sessionmaker[Session]:
@@ -229,6 +236,28 @@ def test_m05_reverse_fulfillment_section_6_2b_guards():
         )
         assert ok_rev.status_code == 200
         assert ok_rev.json()["order_status"] == "confirmed"
+
+        with SessionLocal() as s:
+            rev_mvs = s.execute(
+                select(InventoryMovement)
+                .where(
+                    InventoryMovement.movement_type == "fulfillment_reversal",
+                    InventoryMovement.reference_id == fid,
+                )
+                .order_by(InventoryMovement.id.asc())
+            ).scalars().all()
+            assert len(rev_mvs) == 1
+            aud = s.execute(
+                select(AuditLog).where(AuditLog.action == "ORDER_FULFILLMENT_REVERSED")
+            ).scalar_one()
+            assert aud.module == "M05_ORDERS"
+            assert aud.entity_id == str(oid)
+            assert aud.after_values == {
+                "reversed_fulfillment_id": fid,
+                "movement_ids": [rev_mvs[0].id],
+                "order_status": "confirmed",
+            }
+
         replay = client.post(
             f"/api/v1/orders/{oid}/fulfillments/{fid}/reverse",
             json={"idempotency_key": "grd-rev-4", "reason": "All guards cleared"},
@@ -239,5 +268,62 @@ def test_m05_reverse_fulfillment_section_6_2b_guards():
             json={"idempotency_key": "grd-rev-5", "reason": "Already reversed"},
         )
         assert dup_new_key.status_code == 409
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_m05_reverse_fulfillment_rolls_back_when_tier1_audit_fails(monkeypatch):
+    SessionLocal = _sqlite_m05_session_factory()
+    with SessionLocal() as s, s.begin():
+        cust = Customer(customer_name="Rollback Co", billing_address="Addr", city="BLR", postal_code="560001")
+        p = Product(stock_code="RB-SKU-1", description="Rollback Widget", current_unit_price=Decimal("50.00"))
+        s.add_all([cust, p])
+        s.flush()
+        s.add(Inventory(product_id=p.id, current_quantity=Decimal("10.0000")))
+        cid, pid = cust.id, p.id
+
+    def _override_get_db():
+        with SessionLocal() as s:
+            yield s
+
+    app.dependency_overrides[get_db] = _override_get_db
+    client = TestClient(app)
+    try:
+        ord_data = client.post(
+            "/api/v1/orders",
+            json={"customer_id": cid, "items": [{"product_id": pid, "quantity": "2"}]},
+        ).json()
+        oid = ord_data["id"]
+        oi_id = ord_data["items"][0]["id"]
+        assert client.post(f"/api/v1/orders/{oid}/confirm").status_code == 200
+        ful = client.post(
+            f"/api/v1/orders/{oid}/fulfill",
+            json={"idempotency_key": "rb-ful-1", "items": [{"order_item_id": oi_id, "quantity_fulfilled": "2"}]},
+        ).json()
+        fid = ful["fulfillments"][0]["id"]
+
+        def _boom(*_args, **_kwargs):
+            raise RuntimeError("Simulated Tier 1 audit failure")
+
+        monkeypatch.setattr(audit_service, "record_tier1_event", _boom)
+        with pytest.raises(RuntimeError, match="Simulated Tier 1 audit failure"):
+            with SessionLocal() as s, s.begin():
+                order_service.reverse_fulfillment(
+                    s,
+                    oid,
+                    fid,
+                    OrderReverseFulfillmentRequest(idempotency_key="rb-rev-1", reason="Should roll back"),
+                )
+
+        with SessionLocal() as s:
+            ful_row = s.execute(select(OrderFulfillment).where(OrderFulfillment.id == fid)).scalar_one()
+            assert ful_row.fulfillment_status == "completed"
+            inv = s.execute(select(Inventory).where(Inventory.product_id == pid)).scalar_one()
+            assert Decimal(str(inv.current_quantity)) == Decimal("8.0000")
+            assert Decimal(str(inv.reserved_quantity)) == Decimal("0.0000")
+            rev_mvs = s.execute(
+                select(InventoryMovement).where(InventoryMovement.movement_type == "fulfillment_reversal")
+            ).scalars().all()
+            assert rev_mvs == []
     finally:
         app.dependency_overrides.clear()
