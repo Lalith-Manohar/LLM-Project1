@@ -47,6 +47,10 @@ def _sqlite_m05_session_factory() -> sessionmaker[Session]:
             """CREATE TABLE transaction_items (id INTEGER PRIMARY KEY AUTOINCREMENT, transaction_id INTEGER NOT NULL, order_id INTEGER, order_item_id INTEGER, product_id INTEGER NOT NULL, uom_code VARCHAR(32) NOT NULL DEFAULT 'unit', quantity NUMERIC(14, 4) NOT NULL, base_uom_conversion_factor NUMERIC(12, 6) NOT NULL DEFAULT 1.000000, base_uom_quantity NUMERIC(14, 4) NOT NULL, unit_price NUMERIC(10, 2) NOT NULL, line_total NUMERIC(12, 2) NOT NULL)""",
             """CREATE TABLE inventory_movements (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL, movement_type VARCHAR(32) NOT NULL, quantity_delta NUMERIC(14, 4) NOT NULL, previous_quantity NUMERIC(14, 4) NOT NULL, resulting_quantity NUMERIC(14, 4) NOT NULL, reference_type VARCHAR(32) NOT NULL, reference_id INTEGER NOT NULL, reason VARCHAR(255), selected_workspace VARCHAR(32), action_source VARCHAR(16) NOT NULL DEFAULT 'UI', operator_ref VARCHAR(64), created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
             """CREATE TABLE idempotency_records (id INTEGER PRIMARY KEY AUTOINCREMENT, module VARCHAR(64) NOT NULL, operation VARCHAR(64) NOT NULL, scope_key BLOB NOT NULL, idempotency_key BLOB NOT NULL, request_hash CHAR(64) NOT NULL, status VARCHAR(16) NOT NULL DEFAULT 'completed', http_status INTEGER NOT NULL, response_headers JSON, response_body JSON, result_ref VARCHAR(128), response_purged BOOLEAN NOT NULL DEFAULT 0, key_expires_at DATETIME, response_expires_at DATETIME, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(module, operation, scope_key, idempotency_key))""",
+            """CREATE TABLE shipments (id INTEGER PRIMARY KEY AUTOINCREMENT, shipment_number VARCHAR(64) NOT NULL UNIQUE, order_id INTEGER NOT NULL, order_fulfillment_id INTEGER NOT NULL, shipping_status VARCHAR(24) NOT NULL DEFAULT 'pending', tracking_number VARCHAR(100), carrier_name VARCHAR(100), shipped_at DATETIME, delivered_at DATETIME, cancelled_at DATETIME, selected_workspace VARCHAR(32), action_source VARCHAR(16) NOT NULL DEFAULT 'UI', operator_ref VARCHAR(64), created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
+            """CREATE TABLE invoices (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_number VARCHAR(64) NOT NULL UNIQUE, order_id INTEGER NOT NULL, order_fulfillment_id INTEGER NOT NULL UNIQUE, customer_id INTEGER NOT NULL, invoice_date DATE NOT NULL, due_date DATE, currency_code CHAR(3) NOT NULL DEFAULT 'INR', subtotal NUMERIC(12, 2) NOT NULL, tax_amount NUMERIC(12, 2) NOT NULL DEFAULT 0.00, grand_total NUMERIC(12, 2) NOT NULL, amount_paid NUMERIC(12, 2) NOT NULL DEFAULT 0.00, payment_status VARCHAR(24) NOT NULL DEFAULT 'unpaid', selected_workspace VARCHAR(32), action_source VARCHAR(16) NOT NULL DEFAULT 'UI', operator_ref VARCHAR(64), created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
+            """CREATE TABLE credit_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, credit_note_number VARCHAR(64) NOT NULL UNIQUE, invoice_id INTEGER NOT NULL, return_id INTEGER, amount NUMERIC(12, 2) NOT NULL, reason VARCHAR(255) NOT NULL, issued_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, selected_workspace VARCHAR(32), action_source VARCHAR(16) NOT NULL DEFAULT 'UI', operator_ref VARCHAR(64), created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
+            """CREATE TABLE refunds (id INTEGER PRIMARY KEY AUTOINCREMENT, refund_number VARCHAR(64) NOT NULL UNIQUE, idempotency_key VARCHAR(128) NOT NULL UNIQUE, payout_batch_ref VARCHAR(64), invoice_id INTEGER NOT NULL, credit_note_id INTEGER NOT NULL, amount NUMERIC(12, 2) NOT NULL, payment_method VARCHAR(32) NOT NULL DEFAULT 'bank_transfer', refund_reference VARCHAR(100), refund_status VARCHAR(32) NOT NULL DEFAULT 'pending', notes VARCHAR(255), refunded_at DATETIME, cancelled_at DATETIME, selected_workspace VARCHAR(32), action_source VARCHAR(16) NOT NULL DEFAULT 'UI', operator_ref VARCHAR(64), created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
             """CREATE TABLE audit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, module VARCHAR(64) NOT NULL, action VARCHAR(64) NOT NULL, entity_type VARCHAR(64) NOT NULL, entity_id VARCHAR(64) NOT NULL, outcome VARCHAR(16) NOT NULL, audit_tier VARCHAR(24) NOT NULL, idempotency_key VARCHAR(128), selected_workspace VARCHAR(32), action_source VARCHAR(16) NOT NULL, operator_ref VARCHAR(64), correlation_id VARCHAR(64), before_values JSON, after_values JSON, error_summary VARCHAR(500), timestamp DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
         ):
             conn.execute(text(ddl))
@@ -122,6 +126,15 @@ def test_m05_order_lifecycle_partial_fulfill_reversal_cancel_and_m06_visibility(
             inv = s.execute(select(Inventory).where(Inventory.product_id == pid)).scalar_one()
             assert Decimal(str(inv.current_quantity)) == Decimal("10.0000")
             assert Decimal(str(inv.reserved_quantity)) == Decimal("4.0000")
+            m06_svc = AnalyticsService(repository=SqlAlchemyAnalyticsRepository(s))
+            m06_after = m06_svc.get_summary(
+                source_origin="operational",
+                provenance=RequestProvenance(selected_workspace="store_manager", action_source="UI", operator_ref=None, correlation_id="c2"),
+            )
+            assert m06_after.operational is not None
+            assert m06_after.operational.gross_revenue == Decimal("100.00")
+            assert m06_after.operational.return_amount == Decimal("100.00")
+            assert m06_after.operational.net_revenue == Decimal("0.00")
 
         # 5. Cancel confirmed order releases reserved stock back to 0
         cn = client.post(f"/api/v1/orders/{oid}/cancel", json={"reason": "Customer withdrew"})
@@ -130,5 +143,101 @@ def test_m05_order_lifecycle_partial_fulfill_reversal_cancel_and_m06_visibility(
         with SessionLocal() as s:
             inv = s.execute(select(Inventory).where(Inventory.product_id == pid)).scalar_one()
             assert Decimal(str(inv.reserved_quantity)) == Decimal("0.0000")
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_m05_reverse_fulfillment_section_6_2b_guards():
+    SessionLocal = _sqlite_m05_session_factory()
+    with SessionLocal() as s, s.begin():
+        cust = Customer(customer_name="Guard Co", billing_address="Addr", city="BLR", postal_code="560001")
+        p = Product(stock_code="GRD-SKU-1", description="Guard Widget", current_unit_price=Decimal("50.00"))
+        s.add_all([cust, p])
+        s.flush()
+        s.add(Inventory(product_id=p.id, current_quantity=Decimal("10.0000")))
+        cid, pid = cust.id, p.id
+
+    def _override_get_db():
+        with SessionLocal() as s:
+            yield s
+
+    app.dependency_overrides[get_db] = _override_get_db
+    client = TestClient(app)
+    try:
+        ord_data = client.post(
+            "/api/v1/orders",
+            json={"customer_id": cid, "items": [{"product_id": pid, "quantity": "2"}]},
+        ).json()
+        oid = ord_data["id"]
+        oi_id = ord_data["items"][0]["id"]
+        assert client.post(f"/api/v1/orders/{oid}/confirm").status_code == 200
+        ful = client.post(
+            f"/api/v1/orders/{oid}/fulfill",
+            json={"idempotency_key": "grd-ful-1", "items": [{"order_item_id": oi_id, "quantity_fulfilled": "2"}]},
+        ).json()
+        fid = ful["fulfillments"][0]["id"]
+
+        # 1. Non-cancelled shipment blocks reversal (409)
+        with SessionLocal() as s, s.begin():
+            s.execute(
+                text("INSERT INTO shipments (shipment_number, order_id, order_fulfillment_id, shipping_status) VALUES ('SHP-1', :oid, :fid, 'pending')"),
+                {"oid": oid, "fid": fid},
+            )
+        blk_shp = client.post(
+            f"/api/v1/orders/{oid}/fulfillments/{fid}/reverse",
+            json={"idempotency_key": "grd-rev-1", "reason": "Blocked by shipment"},
+        )
+        assert blk_shp.status_code == 409
+
+        # Cancel shipment, add paid invoice without credit note -> blocked (409)
+        with SessionLocal() as s, s.begin():
+            s.execute(text("UPDATE shipments SET shipping_status='cancelled', cancelled_at=CURRENT_TIMESTAMP WHERE order_fulfillment_id=:fid"), {"fid": fid})
+            s.execute(
+                text("INSERT INTO invoices (invoice_number, order_id, order_fulfillment_id, customer_id, invoice_date, subtotal, grand_total, amount_paid, payment_status) VALUES ('INV-G1', :oid, :fid, :cid, '2026-01-01', 100.00, 100.00, 100.00, 'paid')"),
+                {"oid": oid, "fid": fid, "cid": cid},
+            )
+        blk_inv = client.post(
+            f"/api/v1/orders/{oid}/fulfillments/{fid}/reverse",
+            json={"idempotency_key": "grd-rev-2", "reason": "Blocked by invoice"},
+        )
+        assert blk_inv.status_code == 409
+
+        # Add full credit note, still open refund payable (amount_paid=100, refunded=0) -> blocked (409)
+        with SessionLocal() as s, s.begin():
+            inv_id = s.execute(text("SELECT id FROM invoices WHERE order_fulfillment_id=:fid"), {"fid": fid}).scalar_one()
+            s.execute(
+                text("INSERT INTO credit_notes (credit_note_number, invoice_id, amount, reason) VALUES ('CN-1', :inv_id, 100.00, 'Full credit')"),
+                {"inv_id": inv_id},
+            )
+        blk_ref = client.post(
+            f"/api/v1/orders/{oid}/fulfillments/{fid}/reverse",
+            json={"idempotency_key": "grd-rev-3", "reason": "Blocked by open refund"},
+        )
+        assert blk_ref.status_code == 409
+
+        # Complete refund -> reversal succeeds (200), idempotent replay works, new key -> 409
+        with SessionLocal() as s, s.begin():
+            inv_id = s.execute(text("SELECT id FROM invoices WHERE order_fulfillment_id=:fid"), {"fid": fid}).scalar_one()
+            cn_id = s.execute(text("SELECT id FROM credit_notes WHERE invoice_id=:inv_id"), {"inv_id": inv_id}).scalar_one()
+            s.execute(
+                text("INSERT INTO refunds (refund_number, idempotency_key, invoice_id, credit_note_id, amount, refund_status, refunded_at) VALUES ('REF-1', 'ref-k-1', :inv_id, :cn_id, 100.00, 'completed', CURRENT_TIMESTAMP)"),
+                {"inv_id": inv_id, "cn_id": cn_id},
+            )
+        ok_rev = client.post(
+            f"/api/v1/orders/{oid}/fulfillments/{fid}/reverse",
+            json={"idempotency_key": "grd-rev-4", "reason": "All guards cleared"},
+        )
+        assert ok_rev.status_code == 200
+        assert ok_rev.json()["order_status"] == "confirmed"
+        replay = client.post(
+            f"/api/v1/orders/{oid}/fulfillments/{fid}/reverse",
+            json={"idempotency_key": "grd-rev-4", "reason": "All guards cleared"},
+        )
+        assert replay.status_code == 200
+        dup_new_key = client.post(
+            f"/api/v1/orders/{oid}/fulfillments/{fid}/reverse",
+            json={"idempotency_key": "grd-rev-5", "reason": "Already reversed"},
+        )
+        assert dup_new_key.status_code == 409
     finally:
         app.dependency_overrides.clear()

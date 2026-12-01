@@ -17,7 +17,7 @@ from app.schemas.order import (
     PaginatedOrderResponse,
 )
 from app.services import order_service
-from app.services.order_service import OrderConflictError, OrderNotFoundError
+from app.services.order_service import OrderConflictError, OrderNotFoundError, OrderValidationError
 
 router = APIRouter(prefix="/orders", tags=["Orders (M05)"])
 
@@ -63,7 +63,7 @@ def create_order(
     try:
         with db.begin():
             return order_service.create_order(db, payload, workspace=ws)
-    except Exception as exc:
+    except (OrderNotFoundError, OrderConflictError, OrderValidationError) as exc:
         raise _handle_err(exc) from exc
 
 
@@ -78,7 +78,7 @@ def update_order(
     try:
         with db.begin():
             return order_service.update_order(db, order_id, payload, workspace=ws)
-    except Exception as exc:
+    except (OrderNotFoundError, OrderConflictError, OrderValidationError) as exc:
         raise _handle_err(exc) from exc
 
 
@@ -95,7 +95,7 @@ def confirm_order(
             return order_service.confirm_order(
                 db, order_id, workspace=ws, operator_ref=payload.operator_ref if payload else None
             )
-    except Exception as exc:
+    except (OrderNotFoundError, OrderConflictError, OrderValidationError) as exc:
         raise _handle_err(exc) from exc
 
 
@@ -110,7 +110,7 @@ def fulfill_order(
     try:
         with db.begin():
             return order_service.fulfill_order(db, order_id, payload, workspace=ws)
-    except Exception as exc:
+    except (OrderNotFoundError, OrderConflictError, OrderValidationError) as exc:
         raise _handle_err(exc) from exc
 
 
@@ -126,7 +126,7 @@ def reverse_fulfillment(
     try:
         with db.begin():
             return order_service.reverse_fulfillment(db, order_id, fulfillment_id, payload, workspace=ws)
-    except Exception as exc:
+    except (OrderNotFoundError, OrderConflictError, OrderValidationError) as exc:
         raise _handle_err(exc) from exc
 
 
@@ -147,5 +147,5 @@ def cancel_order(
                 workspace=ws,
                 operator_ref=payload.operator_ref if payload else None,
             )
-    except Exception as exc:
+    except (OrderNotFoundError, OrderConflictError, OrderValidationError) as exc:
         raise _handle_err(exc) from exc
