@@ -98,6 +98,20 @@ def _sqlite_m02_session_factory() -> sessionmaker[Session]:
         ))
         conn.execute(text(
             """
+            CREATE UNIQUE INDEX uq_sp_one_active_pair
+            ON supplier_products(supplier_id, product_id)
+            WHERE is_active = 1
+            """
+        ))
+        conn.execute(text(
+            """
+            CREATE UNIQUE INDEX uq_sp_one_active_preferred
+            ON supplier_products(product_id)
+            WHERE is_active = 1 AND is_preferred = 1
+            """
+        ))
+        conn.execute(text(
+            """
             CREATE TABLE audit_outbox (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 idempotency_key VARCHAR(128) NOT NULL UNIQUE,
@@ -182,12 +196,37 @@ def test_m02_supplier_crud_rollover_preferred_and_ddr01_lead_time():
             json={"purchase_price": "135.50", "lead_time_days": 6, "is_preferred": True},
         )
         assert upd.status_code == 200
-        assert upd.json()["id"] != m1_id
+        m2_s1_id = upd.json()["id"]
+        assert m2_s1_id != m1_id
         assert upd.json()["purchase_price"] == "135.50"
 
         hist = client.get(f"/api/v1/suppliers/{s1}/products?include_inactive=true").json()
         assert len(hist) == 2
         assert sum(1 for row in hist if row["is_active"]) == 1
+        closed_m1 = next(row for row in hist if row["id"] == m1_id)
+        assert closed_m1["is_active"] is False
+        assert closed_m1["effective_to"] is not None
+
+        # Deactivate active s1 mapping, then reactivate closed m1 -> inserts NEW row, m1 stays closed & immutable
+        deact_m = client.patch(f"/api/v1/suppliers/{s1}/products/{m2_s1_id}/status", json={"is_active": False})
+        assert deact_m.status_code == 200
+        assert deact_m.json()["is_active"] is False
+
+        react_m = client.patch(f"/api/v1/suppliers/{s1}/products/{m1_id}/status", json={"is_active": True})
+        assert react_m.status_code == 200
+        m3_s1_id = react_m.json()["id"]
+        assert m3_s1_id not in {m1_id, m2_s1_id}
+        assert react_m.json()["is_active"] is True
+
+        # Historical m1 row remains untouched
+        hist2 = client.get(f"/api/v1/suppliers/{s1}/products?include_inactive=true").json()
+        m1_after = next(row for row in hist2 if row["id"] == m1_id)
+        assert m1_after["is_active"] is False
+        assert m1_after["effective_to"] == closed_m1["effective_to"]
+
+        # Reactivating another closed row while an active mapping exists -> 409
+        dup_react = client.patch(f"/api/v1/suppliers/{s1}/products/{m2_s1_id}/status", json={"is_active": True})
+        assert dup_react.status_code == 409
 
         # Mapping s2 as preferred clears s1's preferred flag
         m2 = client.post(

@@ -60,7 +60,7 @@ def get_resolved_lead_time(
 def get_supplier(supplier_id: int, db: Session = Depends(get_db)):
     try:
         return supplier_service.get_supplier(db, supplier_id)
-    except SupplierNotFoundError as exc:
+    except (SupplierNotFoundError, SupplierConflictError) as exc:
         raise _handle_err(exc) from exc
 
 
@@ -103,7 +103,7 @@ def update_supplier_status(
             return supplier_service.set_supplier_status(
                 db, supplier_id, is_active=payload.is_active, workspace=ws, operator_ref=payload.operator_ref
             )
-    except SupplierNotFoundError as exc:
+    except (SupplierNotFoundError, SupplierConflictError) as exc:
         raise _handle_err(exc) from exc
 
 
@@ -115,7 +115,7 @@ def list_supplier_products(
 ):
     try:
         return supplier_service.list_supplier_products(db, supplier_id, include_inactive=include_inactive)
-    except SupplierNotFoundError as exc:
+    except (SupplierNotFoundError, SupplierConflictError) as exc:
         raise _handle_err(exc) from exc
 
 
@@ -169,5 +169,5 @@ def update_supplier_product_status(
                 workspace=ws,
                 operator_ref=payload.operator_ref,
             )
-    except SupplierNotFoundError as exc:
+    except (SupplierNotFoundError, SupplierConflictError) as exc:
         raise _handle_err(exc) from exc
