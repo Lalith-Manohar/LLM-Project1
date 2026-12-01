@@ -2,6 +2,7 @@
 
 from decimal import Decimal
 from fastapi.testclient import TestClient
+import pandas as pd
 from sqlalchemy import create_engine, event, select, text
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -13,6 +14,9 @@ from app.models.customer import Customer
 from app.models.inventory import Inventory
 from app.models.inventory_movement import InventoryMovement
 from app.models.product import Product
+from app.models.transaction import Transaction, TransactionItem
+from app.repositories.analytics_repository import FIXED_POINT_SCALE
+from app.services.analytics_service import AnalyticsService
 
 
 def _sqlite_m04_session_factory() -> sessionmaker[Session]:
@@ -255,11 +259,50 @@ def test_m04_direct_sale_inactive_customer_and_tier1_reversal():
         assert rev.json()["transaction_type"] == "return"
         assert rev.json()["total_amount"] == "-236.00"
 
+        # Original sale stays completed (immutable); summary nets to 0.00
+        orig_after = client.get(f"/api/v1/sales/{sale['id']}").json()
+        assert orig_after["status"] == "completed"
+        summ_after = client.get("/api/v1/sales/summary?source_origin=operational").json()
+        assert summ_after["gross_units"] == "2.0000"
+        assert summ_after["return_units"] == "2.0000"
+        assert summ_after["net_units"] == "0.0000"
+        assert summ_after["net_revenue"] == "0.00"
+
         # Re-reversing fails with 409
         rev2 = client.post(f"/api/v1/sales/{sale['id']}/reverse", json={"reason": "Duplicate"})
         assert rev2.status_code == 409
 
         with SessionLocal() as s:
+            rows = s.execute(
+                select(
+                    Transaction.transaction_type,
+                    Transaction.status,
+                    Transaction.invoice_number,
+                    Product.stock_code,
+                    TransactionItem.line_total,
+                    TransactionItem.base_uom_quantity,
+                )
+                .join(TransactionItem, TransactionItem.transaction_id == Transaction.id)
+                .join(Product, Product.id == TransactionItem.product_id)
+            ).all()
+            df = pd.DataFrame(
+                [
+                    {
+                        "transaction_type": r.transaction_type,
+                        "status": r.status,
+                        "invoice_number": r.invoice_number,
+                        "stock_code": r.stock_code,
+                        "amount_scaled": int(Decimal(str(r.line_total)) * FIXED_POINT_SCALE),
+                        "qty_scaled": int(Decimal(str(r.base_uom_quantity)) * FIXED_POINT_SCALE),
+                    }
+                    for r in rows
+                ]
+            )
+            bi_totals = AnalyticsService._compute_stream_totals(df)
+            assert bi_totals["gross_revenue"] == Decimal("200.00")
+            assert bi_totals["return_amount"] == Decimal("200.00")
+            assert bi_totals["net_revenue"] == Decimal("0.00")
+
             inv = s.execute(select(Inventory).where(Inventory.product_id == pid)).scalar_one()
             assert Decimal(str(inv.current_quantity)) == Decimal("10.0000")
             mvs = s.execute(select(InventoryMovement)).scalars().all()
