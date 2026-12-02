@@ -10,8 +10,10 @@ from app.api.routes import inventory
 from app.api.routes import lifecycle
 from app.api.routes import orders
 from app.api.routes import products
+from app.api.routes import purchase_orders
 from app.api.routes import sales
 from app.api.routes import setup
+from app.api.routes import simulator
 from app.api.routes import suppliers
 
 api_router = APIRouter()
@@ -25,6 +27,9 @@ api_router.include_router(products.router)
 api_router.include_router(suppliers.router)
 api_router.include_router(sales.router)
 api_router.include_router(orders.router)
+api_router.include_router(purchase_orders.purchase_orders_router)
+api_router.include_router(purchase_orders.procurement_settings_router)
+api_router.include_router(simulator.router)
 api_router.include_router(analytics.router)
 api_router.include_router(lifecycle.intelligence_router)
 api_router.include_router(lifecycle.settings_router)

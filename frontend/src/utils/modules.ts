@@ -121,7 +121,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 3 — Inventory & Procurement',
     description: 'Stateless replenishment simulation, draft POs, dual-control approval, and goods receipt.',
     visibleIn: ['store_manager', 'inventory_staff', 'purchase_manager'],
-    status: 'placeholder',
+    status: 'completed',
   },
   {
     id: 'M12',
