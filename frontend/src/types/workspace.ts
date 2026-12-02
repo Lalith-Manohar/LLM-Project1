@@ -29,13 +29,15 @@ export type SupportingCapabilityId = 'SYS-01' | 'SYS-02' | 'SYS-03' | 'SYS-04'
 
 export type NavItemId = CoreModuleId | SupportingCapabilityId
 
+export type ModuleStatus = 'completed' | 'partial' | 'foundation' | 'placeholder'
+
 export interface CoreModuleDefinition {
   id: CoreModuleId
   name: string
   group: ModuleGroupName
   description: string
   visibleIn: WorkspaceId[]
-  implemented?: boolean
+  status: ModuleStatus
 }
 
 export interface SupportingCapabilityDefinition {

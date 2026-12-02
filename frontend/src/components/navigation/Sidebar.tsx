@@ -16,7 +16,7 @@ import {
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import type { ModuleGroupName } from '@/types/workspace'
 import { cn } from '@/utils/cn'
-import { CORE_MODULES, getVisibleCoreModules } from '@/utils/modules'
+import { CORE_MODULES, getModuleStatusLabel, getVisibleCoreModules } from '@/utils/modules'
 
 const SIDEBAR_COLLAPSED_KEY = 'nexora.sidebarCollapsed'
 
@@ -190,7 +190,10 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                                 <span className="w-7 shrink-0 font-mono text-[11px] text-slate-400">
                                   {mod.id}
                                 </span>
-                                <span className="truncate">{mod.name}</span>
+                                <span className="flex-1 truncate">{mod.name}</span>
+                                <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
+                                  {getModuleStatusLabel(mod.status)}
+                                </span>
                               </>
                             )}
                           </NavLink>
