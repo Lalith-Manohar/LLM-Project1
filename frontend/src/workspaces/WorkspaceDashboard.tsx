@@ -11,7 +11,8 @@ import {
 } from '@/components/shared'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { apiClient } from '@/services/api/client'
-import { getVisibleCoreModules, getWorkspaceById } from '@/utils/modules'
+import type { ModuleStatus } from '@/types/workspace'
+import { getModuleStatusLabel, getVisibleCoreModules, getWorkspaceById } from '@/utils/modules'
 
 interface LiveOverview {
   productsTotal: number | null
@@ -120,7 +121,21 @@ export function WorkspaceDashboard() {
                     </div>
                     <span className="font-mono text-xs font-semibold text-teal-700 dark:text-teal-400">{mod.id}</span>
                   </div>
-                  <ArrowRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
+                  <div className="flex items-center gap-2">
+                    <StatusBadge
+                      variant={
+                        ({
+                          completed: 'success',
+                          partial: 'warning',
+                          foundation: 'info',
+                          placeholder: 'neutral',
+                        } as Record<ModuleStatus, 'success' | 'warning' | 'info' | 'neutral'>)[mod.status]
+                      }
+                    >
+                      {getModuleStatusLabel(mod.status)}
+                    </StatusBadge>
+                    <ArrowRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
+                  </div>
                 </CardHeader>
                 <CardContent className="pt-0">
                   <CardTitle className="text-sm">{mod.name}</CardTitle>

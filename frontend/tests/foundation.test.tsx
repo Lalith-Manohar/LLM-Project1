@@ -128,22 +128,46 @@ describe('NEXORA Shared Frontend Skeleton', () => {
     expect(window.localStorage.getItem('nexora.theme')).toBe('dark')
   })
 
-  it('routes all implemented modules to real working views without placeholder pages', () => {
-    const implemented = CORE_MODULES.filter((m) => m.implemented === true)
-    expect(implemented.map((m) => m.id)).toEqual(['M01', 'M02', 'M03', 'M04', 'M05', 'M06', 'M08', 'M12', 'M14'])
-    for (const mod of implemented) {
+  it('routes all 18 modules with accurate status labels and placeholder pages for unfinished modules', () => {
+    const completedIds = CORE_MODULES.filter((m) => m.status === 'completed').map((m) => m.id)
+    const partialIds = CORE_MODULES.filter((m) => m.status === 'partial').map((m) => m.id)
+    const foundationIds = CORE_MODULES.filter((m) => m.status === 'foundation').map((m) => m.id)
+    const placeholderIds = CORE_MODULES.filter((m) => m.status === 'placeholder').map((m) => m.id)
+
+    expect(completedIds).toEqual(['M01', 'M04', 'M05', 'M06', 'M08'])
+    expect(partialIds).toEqual(['M02', 'M03', 'M12', 'M14'])
+    expect(foundationIds).toEqual(['M09'])
+    expect(placeholderIds).toEqual(['M07', 'M10', 'M11', 'M13', 'M15', 'M16', 'M17', 'M18'])
+
+    for (const mod of CORE_MODULES) {
       const view = renderApp(`/dashboard/${mod.id}`, 'store_manager')
       if (mod.id === 'M06') {
         expect(screen.getByRole('heading', { name: 'Business Intelligence' })).toBeInTheDocument()
       } else if (mod.id === 'M08') {
         expect(screen.getByRole('heading', { name: 'Product Lifecycle Intelligence' })).toBeInTheDocument()
-      } else {
+      } else if (mod.status === 'completed' || mod.status === 'partial') {
         expect(
           screen.getByRole('heading', { name: new RegExp(`^${mod.id}\\s+—\\s+${mod.name}`) })
+        ).toBeInTheDocument()
+      } else {
+        expect(
+          screen.getByRole('heading', { name: `${mod.id} — ${mod.name}` })
+        ).toBeInTheDocument()
+        expect(
+          screen.getByText(`Module implementation will be provided by the ${mod.id} development team.`)
         ).toBeInTheDocument()
       }
       view.unmount()
     }
+
+    renderApp('/dashboard', 'store_manager')
+    expect(screen.getByText('18 modules available in this workspace')).toBeInTheDocument()
+    expect(screen.getByText('Products')).toBeInTheDocument()
+    expect(screen.getByText('Net Sales (INR)')).toBeInTheDocument()
+    expect(screen.getAllByText('Completed').length).toBeGreaterThanOrEqual(5)
+    expect(screen.getAllByText('Partial').length).toBeGreaterThanOrEqual(4)
+    expect(screen.getAllByText('Foundation').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Planned').length).toBeGreaterThanOrEqual(8)
   })
 
   it('renders header global search, notifications panel, and User Management scaffold', () => {
