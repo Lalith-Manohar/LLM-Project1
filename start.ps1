@@ -386,6 +386,7 @@ Write-Host "==========================================================" -Foregro
 Write-Host ""
 Write-Host "Access Points:" -ForegroundColor White
 Write-Host "  - Frontend Client:            http://localhost:5173" -ForegroundColor Yellow
+Write-Host "  - First-Time MySQL Setup:     http://localhost:5173/setup" -ForegroundColor Yellow
 Write-Host "  - Backend API:                http://localhost:8000" -ForegroundColor Yellow
 Write-Host "  - Swagger Documentation:       http://localhost:8000/docs" -ForegroundColor Yellow
 Write-Host "  - Liveness Health Probe:      http://localhost:8000/health" -ForegroundColor Yellow
