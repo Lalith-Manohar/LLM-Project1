@@ -4,6 +4,7 @@ Exposes RESTful endpoints under /api/v1/inventory for generating automated reple
 recommendations, target stock calculations, and purchase order decision support.
 """
 
+from datetime import datetime
 import logging
 from typing import Optional
 
@@ -21,6 +22,7 @@ from app.schemas.inventory import (
     InventoryStockItemResponse,
     PaginatedInventoryResponse,
 )
+from app.schemas.movement import PaginatedMovementResponse
 from app.services.contracts import AuditServiceProtocol
 from app.services.inventory_control_service import (
     InventoryConflictError,
@@ -29,6 +31,11 @@ from app.services.inventory_control_service import (
     m09_inventory_control_service,
 )
 from app.services.inventory_service import inventory_service
+from app.services.movement_service import (
+    MovementNotFoundError,
+    MovementValidationError,
+    m10_movement_service,
+)
 from app.services.historical_data_service import (
     HistoricalDataNotFoundError,
     InsufficientHistoryError,
@@ -87,6 +94,108 @@ def list_inventory(
         page_size=cur_size,
         total_pages=total_pages,
         summary=summary,
+    )
+
+
+@router.get(
+    "/movements",
+    response_model=PaginatedMovementResponse,
+    summary="List global stock movement history (M10)",
+)
+def list_movements(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=100),
+    product_id: Optional[int] = Query(default=None, ge=1),
+    movement_type: Optional[str] = Query(default=None),
+    reference_type: Optional[str] = Query(default=None),
+    reference_id: Optional[int] = Query(default=None, ge=1),
+    selected_workspace: Optional[str] = Query(default=None),
+    date_from: Optional[datetime] = Query(default=None),
+    date_to: Optional[datetime] = Query(default=None),
+    sort_by: str = Query(default="created_at"),
+    sort_dir: str = Query(default="desc"),
+    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    db: Session = Depends(get_db),
+) -> PaginatedMovementResponse:
+    """Read-only paginated M10 physical stock movement ledger."""
+    if x_nexora_workspace is not None:
+        _normalize_workspace_header(x_nexora_workspace)
+    try:
+        items, total, cur_page, cur_size, total_pages = m10_movement_service.list_movements(
+            db,
+            page=page,
+            page_size=page_size,
+            product_id=product_id,
+            movement_type=movement_type,
+            reference_type=reference_type,
+            reference_id=reference_id,
+            selected_workspace=selected_workspace,
+            date_from=date_from,
+            date_to=date_to,
+            sort_by=sort_by,
+            sort_dir=sort_dir,
+        )
+    except MovementValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
+
+    return PaginatedMovementResponse(
+        items=items,
+        total=total,
+        page=cur_page,
+        page_size=cur_size,
+        total_pages=total_pages,
+    )
+
+
+@router.get(
+    "/{product_id}/movements",
+    response_model=PaginatedMovementResponse,
+    summary="List stock movement history for a product (M10)",
+)
+def list_product_movements(
+    product_id: int = Path(..., ge=1),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=100),
+    movement_type: Optional[str] = Query(default=None),
+    reference_type: Optional[str] = Query(default=None),
+    reference_id: Optional[int] = Query(default=None, ge=1),
+    selected_workspace: Optional[str] = Query(default=None),
+    date_from: Optional[datetime] = Query(default=None),
+    date_to: Optional[datetime] = Query(default=None),
+    sort_by: str = Query(default="created_at"),
+    sort_dir: str = Query(default="desc"),
+    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    db: Session = Depends(get_db),
+) -> PaginatedMovementResponse:
+    """Read-only paginated M10 movement history for a specific product."""
+    if x_nexora_workspace is not None:
+        _normalize_workspace_header(x_nexora_workspace)
+    try:
+        items, total, cur_page, cur_size, total_pages = m10_movement_service.list_product_movements(
+            db,
+            product_id,
+            page=page,
+            page_size=page_size,
+            movement_type=movement_type,
+            reference_type=reference_type,
+            reference_id=reference_id,
+            selected_workspace=selected_workspace,
+            date_from=date_from,
+            date_to=date_to,
+            sort_by=sort_by,
+            sort_dir=sort_dir,
+        )
+    except MovementNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except MovementValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
+
+    return PaginatedMovementResponse(
+        items=items,
+        total=total,
+        page=cur_page,
+        page_size=cur_size,
+        total_pages=total_pages,
     )
 
 
