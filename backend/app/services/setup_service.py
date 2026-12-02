@@ -1,7 +1,9 @@
 """MySQL First-Time Setup Wizard service (connection test, safe DB creation, .env, Alembic migrate)."""
 
+import logging
 from pathlib import Path
 import re
+import sys
 from typing import Dict, Optional, Tuple
 
 from alembic import command
@@ -9,10 +11,14 @@ from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 import pymysql
-from sqlalchemy import inspect, text
+from sqlalchemy import func, inspect, select, text
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.session import get_engine, reset_engine
+from app.db.session import get_engine, reset_engine, session_scope
+from app.models.audit import AuditOutbox
+from app.models.inventory import Inventory
+from app.models.product import Product
 from app.schemas.forecast import ComponentReadiness
 from app.schemas.setup import (
     ConfigureDatabaseResponse,
@@ -24,6 +30,14 @@ from app.schemas.setup import (
     TestConnectionResponse,
     VerifyDatabaseResponse,
 )
+from app.services.audit_service import audit_service
+from app.services.inventory_foundation import m09_inventory_initializer
+from app.services.uci_sku_seed import (
+    get_eligible_uci_stock_codes,
+    seed_uci_baseline_skus,
+)
+
+logger = logging.getLogger(__name__)
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
 ENV_FILE_PATH = BACKEND_DIR / ".env"
@@ -268,6 +282,98 @@ def configure_database(payload: MySQLConnectionInput) -> ConfigureDatabaseRespon
     )
 
 
+def ensure_uci_baseline_initialized(
+    session: Optional[Session] = None,
+    *,
+    csv_path: Optional[Path] = None,
+) -> Dict[str, int | str]:
+    """Safely initialize the UCI baseline once on an empty products table.
+
+    - Empty ``products`` table: seeds the UCI baseline atomically.
+    - Complete, verified baseline (exact eligible UCI ``stock_code`` set with
+      1:1 inventory and audit outbox records): skips seeding and preserves all
+      operational records.
+    - Partial or mismatched ``products`` state: raises ``RuntimeError`` without
+      modifying or overwriting existing data.
+    """
+
+    def _run(db: Session) -> Dict[str, int | str]:
+        total_products = db.execute(select(func.count(Product.id))).scalar_one()
+        if total_products == 0:
+            res = seed_uci_baseline_skus(
+                db,
+                inventory_initializer=m09_inventory_initializer,
+                audit_service=audit_service,
+                csv_path=csv_path,
+                correlation_id="setup-uci-baseline",
+                workspace_header="store_manager",
+            )
+            return {
+                "status": "seeded",
+                "created": res.created,
+                "skipped": res.skipped,
+                "excluded": res.excluded,
+            }
+
+        expected_codes = get_eligible_uci_stock_codes(csv_path)
+        uci_rows = db.execute(
+            select(Product.id, Product.stock_code).where(Product.is_uci_baseline.is_(True))
+        ).all()
+        actual_uci_ids = {row.id for row in uci_rows}
+        actual_uci_codes = {row.stock_code.strip().upper() for row in uci_rows}
+
+        missing_codes = expected_codes - actual_uci_codes
+        unexpected_codes = actual_uci_codes - expected_codes
+
+        missing_uci_inventory = db.execute(
+            select(func.count(Product.id))
+            .select_from(Product)
+            .outerjoin(Inventory, Inventory.product_id == Product.id)
+            .where(Product.is_uci_baseline.is_(True), Inventory.id.is_(None))
+        ).scalar_one()
+
+        audited_product_ids = {
+            int(payload["entity_id"])
+            for payload in db.execute(select(AuditOutbox.payload)).scalars().all()
+            if isinstance(payload, dict)
+            and payload.get("entity_type") == "product"
+            and payload.get("entity_id") is not None
+        }
+        missing_uci_audit = len(actual_uci_ids - audited_product_ids)
+
+        if (
+            not missing_codes
+            and not unexpected_codes
+            and missing_uci_inventory == 0
+            and missing_uci_audit == 0
+        ):
+            logger.info(
+                "UCI baseline already complete (%d UCI SKUs, %d total products); skipping seed.",
+                len(actual_uci_codes),
+                total_products,
+            )
+            return {
+                "status": "already_complete",
+                "created": 0,
+                "skipped": len(actual_uci_codes),
+                "excluded": 0,
+            }
+
+        raise RuntimeError(
+            "Refusing automatic UCI baseline initialization: unexpected database state "
+            f"(total_products={total_products}, uci_products={len(actual_uci_codes)}, "
+            f"expected_uci_baseline={len(expected_codes)}, "
+            f"missing_codes={len(missing_codes)}, unexpected_codes={len(unexpected_codes)}, "
+            f"missing_uci_inventory={missing_uci_inventory}, "
+            f"missing_uci_audit={missing_uci_audit})."
+        )
+
+    if session is not None:
+        return _run(session)
+    with session_scope() as db:
+        return _run(db)
+
+
 def run_migrations() -> MigrateDatabaseResponse:
     cfg = Config(str(ALEMBIC_INI_PATH))
     cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
@@ -275,12 +381,25 @@ def run_migrations() -> MigrateDatabaseResponse:
     command.upgrade(cfg, "head")
     reset_engine()
     verify = verify_database()
+    message = verify.message
+    if verify.verified:
+        baseline = ensure_uci_baseline_initialized()
+        if baseline["status"] == "seeded":
+            message = (
+                "Alembic migrations applied and verified; "
+                f"UCI baseline seeded ({baseline['created']} products)."
+            )
+        else:
+            message = (
+                "Alembic migrations applied and verified; "
+                f"UCI baseline already complete ({baseline['skipped']} products)."
+            )
     return MigrateDatabaseResponse(
         migrated=verify.verified,
         current_revision=verify.current_revision,
         head_revision=verify.head_revision,
         table_count=verify.table_count,
-        message="Alembic migrations applied and verified." if verify.verified else verify.message,
+        message=message,
     )
 
 
@@ -306,3 +425,13 @@ def verify_database() -> VerifyDatabaseResponse:
         missing_core_tables=missing,
         message=msg,
     )
+
+
+if __name__ == "__main__":
+    try:
+        res = run_migrations()
+        print(f"      {res.message}")
+        sys.exit(0 if res.migrated else 1)
+    except Exception as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        sys.exit(1)

@@ -60,8 +60,8 @@ def test_uci_seed_normalization_dedup_fallback_and_idempotency(sqlite_session_fa
             ("SKU-001", "First Valid Description"),
             ("sku-001", "Second Description Ignored"),
             ("  ", "Blank StockCode Must Be Skipped"),
-            ("post", "   "),
-            ("dot", ""),
+            ("sku-002", "   "),
+            ("85123a", ""),
         ],
     )
     inv = _StubInventoryInitializer()
@@ -77,16 +77,16 @@ def test_uci_seed_normalization_dedup_fallback_and_idempotency(sqlite_session_fa
                 correlation_id="seed-run-1",
                 workspace_header="store_manager",
             )
-        assert res1 == UciSeedResult(created=3, skipped=0, total_unique=3)
+        assert res1 == UciSeedResult(created=3, skipped=0, total_unique=3, excluded=1)
 
         products = {
             p.stock_code: p
             for p in db.execute(select(Product)).scalars().all()
         }
-        assert set(products.keys()) == {"SKU-001", "POST", "DOT"}
+        assert set(products.keys()) == {"SKU-001", "SKU-002", "85123A"}
         assert products["SKU-001"].description == "First Valid Description"
-        assert products["POST"].description == "POST"
-        assert products["DOT"].description == "DOT"
+        assert products["SKU-002"].description == "SKU-002"
+        assert products["85123A"].description == "85123A"
         assert all(p.is_uci_baseline is True for p in products.values())
         assert len(inv.calls) == 3
         assert len(audit.events) == 3
@@ -100,7 +100,7 @@ def test_uci_seed_normalization_dedup_fallback_and_idempotency(sqlite_session_fa
                 audit_service=audit,
                 csv_path=csv_file,
             )
-        assert res2 == UciSeedResult(created=0, skipped=3, total_unique=3)
+        assert res2 == UciSeedResult(created=0, skipped=3, total_unique=3, excluded=1)
         assert len(inv.calls) == 3
         assert len(audit.events) == 3
 
@@ -172,7 +172,6 @@ def test_uci_seed_atomic_rollback_on_m09_or_sys02_failure(sqlite_session_factory
                 )
         assert db.execute(select(Product)).scalars().all() == []
         assert db.execute(select(Inventory)).scalars().all() == []
-
     # SYS-02 failure on second product rolls back entire batch
     with sqlite_session_factory() as db:
         with pytest.raises(RuntimeError, match="Simulated SYS-02"):
@@ -181,6 +180,99 @@ def test_uci_seed_atomic_rollback_on_m09_or_sys02_failure(sqlite_session_factory
                     db,
                     inventory_initializer=_StubInventoryInitializer(),
                     audit_service=_StubAuditService(fail_on_call=2),
+                    csv_path=csv_file,
+                )
+        assert db.execute(select(Product)).scalars().all() == []
+        assert db.execute(select(Inventory)).scalars().all() == []
+
+def test_uci_seed_excludes_non_product_and_invalid_stock_codes_with_logging(
+    sqlite_session_factory, tmp_path, caplog
+):
+    from pydantic import ValidationError
+    from app.schemas.product import ProductCreate
+
+    # ProductCreate validation remains strict for direct callers.
+    with pytest.raises(ValidationError, match="whitespace"):
+        ProductCreate(stock_code="BANK CHARGES", description="Bank Charges")
+
+    overlong_code = "X" * 51
+    csv_file = _write_csv(
+        tmp_path,
+        [
+            ("BANK CHARGES", "Bank Charges"),
+            ("POST", "POSTAGE"),
+            ("DOT", "DOTCOM POSTAGE"),
+            ("ADJUST", "Adjustment"),
+            ("TEST001", "This is a test product."),
+            ("gift_0001_10", "Dotcomgiftshop Gift Voucher £10.00"),
+            ("  ", "Empty StockCode"),
+            ("BAD CODE", "Internal whitespace"),
+            (overlong_code, "Too long StockCode"),
+            ("DCGS0003", "BOXED GLASS ASHTRAY"),
+            ("SP1002", "KID'S CHALKBOARD/EASEL"),
+            ("85123A", "WHITE HANGING HEART T-LIGHT HOLDER"),
+            ("85123a", "Duplicate lowercase ignored"),
+        ],
+    )
+    inv = _StubInventoryInitializer()
+    audit = _StubAuditService()
+
+    with caplog.at_level("INFO", logger="app.services.uci_sku_seed"):
+        with sqlite_session_factory() as db:
+            with db.begin():
+                res = seed_uci_baseline_skus(
+                    db,
+                    inventory_initializer=inv,
+                    audit_service=audit,
+                    csv_path=csv_file,
+                )
+
+            assert res == UciSeedResult(created=3, skipped=0, total_unique=3, excluded=9)
+            codes = set(db.execute(select(Product.stock_code)).scalars().all())
+            assert codes == {"DCGS0003", "SP1002", "85123A"}
+
+    assert "BANK CHARGES" in caplog.text
+    assert "non_product_code" in caplog.text
+    assert "contains_whitespace" in caplog.text
+    assert "exceeds_max_length" in caplog.text
+    assert "empty StockCode" in caplog.text
+
+
+def test_uci_seed_rolls_back_on_unexpected_validation_or_db_error(
+    sqlite_session_factory, tmp_path, monkeypatch
+):
+    from sqlalchemy.exc import OperationalError
+    from app.services import uci_sku_seed
+
+    csv_file = _write_csv(
+        tmp_path,
+        [
+            ("SKU-VALID-1", "Valid Item 1"),
+            ("SKU-VALID-2", "Valid Item 2"),
+        ],
+    )
+    inv = _StubInventoryInitializer()
+    audit = _StubAuditService()
+
+    orig_create = uci_sku_seed.product_service.create_product
+    call_count = 0
+
+    def _fail_on_second(*args, **kwargs):
+        nonlocal call_count
+        call_count += 1
+        if call_count == 2:
+            raise OperationalError("INSERT", {}, Exception("Simulated DB failure"))
+        return orig_create(*args, **kwargs)
+
+    monkeypatch.setattr(uci_sku_seed.product_service, "create_product", _fail_on_second)
+
+    with sqlite_session_factory() as db:
+        with pytest.raises(OperationalError, match="Simulated DB failure"):
+            with db.begin():
+                seed_uci_baseline_skus(
+                    db,
+                    inventory_initializer=inv,
+                    audit_service=audit,
                     csv_path=csv_file,
                 )
         assert db.execute(select(Product)).scalars().all() == []

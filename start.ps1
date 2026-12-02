@@ -126,9 +126,9 @@ while (-not $dbOk -and $attempt -lt $maxAuthAttempts) {
         & $VenvPython -m app.cli.ensure_mysql_db
         $rc = $LASTEXITCODE
         if ($rc -eq 0) {
-            & $VenvPython -m alembic upgrade head
+            & $VenvPython -m app.services.setup_service
             if ($LASTEXITCODE -ne 0) {
-                Write-Host "[ERROR] Alembic migration failed. Inspect error above and resolve before retrying." -ForegroundColor Red
+                Write-Host "[ERROR] Database migration or UCI baseline initialization failed. Inspect error above and resolve before retrying." -ForegroundColor Red
                 $env:DB_PASSWORD = $null; Remove-Item Env:\DB_PASSWORD -ErrorAction SilentlyContinue; exit 1
             }
             $dbOk = $true
