@@ -11,7 +11,7 @@ class MySQLConnectionInput(BaseModel):
     port: int = Field(default=3306, ge=1, le=65535)
     user: str = Field(default="root", min_length=1, max_length=128)
     password: str = Field(default="", max_length=512)
-    database_name: str = Field(default="nexora", min_length=1, max_length=64)
+    database_name: str = Field(default="nexora_db", min_length=1, max_length=64)
 
     @field_validator("database_name")
     @classmethod

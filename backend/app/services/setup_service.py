@@ -129,7 +129,7 @@ def get_db_readiness() -> ComponentReadiness:
 
 
 def get_setup_status() -> SetupStatusResponse:
-    configured = ENV_FILE_PATH.exists()
+    configured = ENV_FILE_PATH.exists() or bool(settings.DB_PASSWORD)
     head_rev = _alembic_head()
     db_reachable = False
     database_exists = False

@@ -21,7 +21,7 @@ export function SetupWizardPage({ onSetupComplete }: SetupWizardPageProps) {
   const [port, setPort] = useState('3306')
   const [user, setUser] = useState('root')
   const [password, setPassword] = useState('')
-  const [databaseName, setDatabaseName] = useState('nexora')
+  const [databaseName, setDatabaseName] = useState('nexora_db')
   const [showPassword, setShowPassword] = useState(false)
   const [confirmCreate, setConfirmCreate] = useState(false)
 
@@ -155,7 +155,7 @@ export function SetupWizardPage({ onSetupComplete }: SetupWizardPageProps) {
 
         <label className="flex items-center gap-2 text-xs text-slate-700">
           <input type="checkbox" checked={confirmCreate} onChange={(e) => setConfirmCreate(e.target.checked)} />
-          I confirm creating a new MySQL database if &ldquo;{databaseName || 'nexora'}&rdquo; does not exist.
+          I confirm creating a new MySQL database if &ldquo;{databaseName || 'nexora_db'}&rdquo; does not exist.
         </label>
 
         <div className="flex flex-wrap gap-2">
