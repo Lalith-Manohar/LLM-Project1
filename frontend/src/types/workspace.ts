@@ -35,6 +35,7 @@ export interface CoreModuleDefinition {
   group: ModuleGroupName
   description: string
   visibleIn: WorkspaceId[]
+  implemented?: boolean
 }
 
 export interface SupportingCapabilityDefinition {
