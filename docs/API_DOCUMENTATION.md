@@ -12,7 +12,7 @@
   - Target Relational Schema: [`docs/DATABASE_SCHEMA.md`](DATABASE_SCHEMA.md) *(Version 2.9)*
 
 > [!IMPORTANT]
-> **Reality vs. Planned Architecture:** Only **health/readiness probes**, **production demand forecasting routes**, **Task 12 experimental/comparative forecasting routes**, and a **stateless Phase 1 inventory recommendation prototype** are implemented on `main` today (`20` route handlers total, `17` visible in `/openapi.json`). **Zero live MySQL tables, zero SQLAlchemy ORM models, zero Alembic migrations, and zero operational CRUD endpoints exist yet on `main`.** All Section 7 operational modules (`M01`–`M18`, `SYS-01`–`SYS-04`) are **PLANNED** only.
+> **Reality vs. Planned Architecture:** **Health/readiness probes**, **production demand forecasting routes**, **Task 12 experimental/comparative forecasting routes**, a **stateless Phase 1 inventory recommendation prototype**, and **M01 Product Management** (`/api/v1/products`, `/api/v1/categories`, `/api/v1/products/{product_id}/uom-conversions`) are implemented on `main` (alongside MySQL `0007_shipping` schema and local setup/UCI baseline initialization). Remaining operational modules (`M02`–`M18`, `SYS-01`–`SYS-04`) follow the Section 7 specifications.
 
 ---
 
@@ -687,7 +687,7 @@ All planned operational routes preserve strict separation between distinct bound
 
 | Module | Blueprint Domain Prefix | Primary Planned REST Endpoints (`PLANNED`) | Backing MySQL Tables ([`DATABASE_SCHEMA.md`](DATABASE_SCHEMA.md) v2.9) | Audit Tier & Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **M01 Product Management** | `/api/v1/products` | `GET /api/v1/products` (filter/search/paginate)<br>`GET /api/v1/products/{product_id}`<br>`POST /api/v1/products` *(atomic SKU + initial `inventory` row)*<br>`PUT /api/v1/products/{product_id}`<br>`PATCH /api/v1/products/{product_id}/status` *(soft-deactivate/reactivate; `Discontinued` guard)*<br>`GET`/`POST`/`PUT` `/api/v1/categories` ***[Illustrative]***<br>UoM conversions $\rightarrow$ see [Section 7.5](#75-uom-api-planning) | `products`, `categories`, `uom_conversions`, `inventory` | **Tier 1** for lifecycle/price/status mutations (`is_uci_baseline` protected from deletion) |
+| **M01 Product Management** *(IMPLEMENTED)* | `/api/v1/products`, `/api/v1/categories` | `GET /api/v1/products` (filter/search/sort/paginate)<br>`GET /api/v1/products/{product_id}`<br>`POST /api/v1/products` *(atomic SKU + initial `inventory` row)*<br>`PUT /api/v1/products/{product_id}`<br>`PATCH /api/v1/products/{product_id}/status` *(soft-deactivate/reactivate; `Discontinued` guard)*<br>`GET`/`POST`/`PUT`/`PATCH .../status` `/api/v1/categories`<br>`GET`/`POST` `/api/v1/products/{product_id}/uom-conversions` *(see [Section 7.5](#75-uom-api-planning))* | `products`, `categories`, `uom_conversions`, `inventory` | **IMPLEMENTED.** Tier 2 (`audit_outbox`) for product/category CRUD; **Tier 1** (`audit_logs`) for UoM rollover & fractional policy (`is_uci_baseline` protected from deletion) |
 | **M02 Supplier Management** | `/api/v1/suppliers` | `GET /api/v1/suppliers`<br>`GET /api/v1/suppliers/{supplier_id}`<br>`POST /api/v1/suppliers`<br>`PUT /api/v1/suppliers/{supplier_id}`<br>`PATCH /api/v1/suppliers/{supplier_id}/status`<br>`GET /api/v1/suppliers/{supplier_id}/products` *(`DDR-07`)*<br>`POST` / `PUT` / `PATCH /{id}/status` `/api/v1/suppliers/{supplier_id}/products` ***[Illustrative]*** | `suppliers`, `supplier_products` | Inactive `supplier_products` rows retained forever for historical traceability (`DDR-07`) |
 | **M03 Customer Management** | `/api/v1/customers` | See detailed breakdown in [Section 7.6](#76-customer-management-apis-m03) (`GET /api/v1/customers`, `GET /api/v1/customers/{customer_id}`, `POST /api/v1/customers`, `PUT /api/v1/customers/{customer_id}`, `PATCH /api/v1/customers/{customer_id}/status`) | `customers`, `audit_outbox`, `audit_logs` | **Tier 2 (`DDR-10`)** via `audit_outbox` (`CUSTOMER_CREATED`, `UPDATED`, `DEACTIVATED`, `REACTIVATED`); no `DELETE` or hard-delete route (`PATCH /status` sole lifecycle op; universal app hard-delete prohibition + `ON DELETE RESTRICT` DB safeguard); `country DEFAULT 'India'`; `state` optional |
 | **M04 Sales Management** | `/api/v1/sales` | `GET /api/v1/sales` *(filter `customer_id`, `source_origin`: `uci_historical` \| `operational`, `transaction_type`, date bounds)*<br>`GET /api/v1/sales/{sale_id}`<br>`POST /api/v1/sales` *(direct completed sale capture; rejects inactive customers w/ `409`)*<br>`POST /api/v1/sales/{sale_id}/reverse` ***[Illustrative]*** *(compensating reversal + `cancelled`/`reversed` state)* | `transactions`, `transaction_items`, `customers` | Strictly distinct from `M03` & `M05`; completed rows retained permanently (`uci_historical` preserves nullable `customer_id`); **Tier 1** audit on reversals |
@@ -837,14 +837,12 @@ Designed around **`DDR-08`**, **`DDR-10`**, and **`DATABASE_SCHEMA.md` v2.9**:
 
 ---
 
-### 7.5 UoM API Planning
+### 7.5 UoM API Specification (`IMPLEMENTED` under M01)
 
 Designed around **`DDR-06`** and **`DATABASE_SCHEMA.md` v2.9** (`uom_conversions`, Section 6.6 Immediate Rollover Integrity):
 
-> [!WARNING]
-> **Zero UoM Management Endpoints Exist Today (`PLANNED` Only).** No `/uom-conversions` route exists in `backend/app/`.
-
-When implemented under `M01 Product Management` (proposed path `GET / POST /api/v1/products/{product_id}/uom-conversions` ***[Illustrative]***), the API **must** enforce every v2.9 immediate-rollover invariant:
+> [!NOTE]
+> **Implemented under `M01 Product Management`:** `GET / POST /api/v1/products/{product_id}/uom-conversions` are implemented in `backend/app/api/routes/products.py` and `backend/app/services/product_service.py`, enforcing every v2.9 immediate-rollover invariant:
 
 1. **Strictly Immediate Operational Rollover:** Operational UoM changes take effect immediately at transaction execution time (`tx_now = NOW(6)` captured once on the MySQL database server inside `with session.begin():`).
 2. **Future-Dated and Backdated Rollovers Prohibited:** Omitting caller-controlled effective timestamp fields entirely from the planned request schema is preferred; if a caller supplies an unsupported effective timestamp (such as `effective_from` or `effective_to`), the API **must reject the request with `HTTP 422 Unprocessable Content`** (caller timestamps must never override `tx_now`).

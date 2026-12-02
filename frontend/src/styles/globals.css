@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --nx-bg-app: #f8fafc;
+    --nx-bg-surface: #ffffff;
+    --nx-bg-subtle: #f1f5f9;
+    --nx-bg-sidebar: #0f172a;
+    --nx-border: #e2e8f0;
+    --nx-text-primary: #0f172a;
+    --nx-text-secondary: #475569;
+    --nx-accent-blue: #2563eb;
+    --nx-accent-teal: #0d9488;
+  }
+
+  .dark {
+    --nx-bg-app: #0b1220;
+    --nx-bg-surface: #111a2e;
+    --nx-bg-subtle: #18233c;
+    --nx-bg-sidebar: #090f1d;
+    --nx-border: #1e293b;
+    --nx-text-primary: #f1f5f9;
+    --nx-text-secondary: #94a3b8;
+    --nx-accent-blue: #3b82f6;
+    --nx-accent-teal: #14b8a6;
+  }
+
+  body {
+    background-color: var(--nx-bg-app);
+    color: var(--nx-text-primary);
+    @apply antialiased;
+  }
+}

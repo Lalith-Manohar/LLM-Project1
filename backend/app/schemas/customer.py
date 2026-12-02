@@ -1,11 +1,10 @@
 """Customer Management (M03) Pydantic v2 Schemas.
 
-Implements request and response schemas for M03 Customer Management aligned with:
-- docs/DATABASE_SCHEMA.md (v2.9, customers table)
-- docs/API_DOCUMENTATION.md (v2.1, Section 7.6 & Section 8)
+Aligned with docs/DATABASE_SCHEMA.md (v2.9) and docs/API_DOCUMENTATION.md (v2.1, Section 7.6 & Section 8).
 """
 
 from datetime import datetime
+from decimal import Decimal
 import re
 from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
@@ -64,9 +63,7 @@ class CustomerCreate(BaseModel):
     @field_validator("country", mode="before")
     @classmethod
     def default_country_when_none(cls, value: Optional[str]) -> str:
-        if value is None:
-            return "India"
-        return value
+        return "India" if value is None else value
 
     @field_validator("state", "shipping_address", "uci_customer_ref", "operator_ref", mode="before")
     @classmethod
@@ -138,6 +135,16 @@ class CustomerStatusUpdate(BaseModel):
         return _normalize_optional_str(value)
 
 
+class CurrencySpendSummary(BaseModel):
+    """Currency-grouped spending summary (never mixes INR and GBP)."""
+
+    currency_code: str
+    sales_count: int = Field(default=0, ge=0)
+    total_sales_amount: Decimal = Field(default=Decimal("0.00"))
+    invoice_count: int = Field(default=0, ge=0)
+    total_invoiced_amount: Decimal = Field(default=Decimal("0.00"))
+
+
 class CustomerResponse(BaseModel):
     """Response schema representing a persisted customer record."""
 
@@ -160,6 +167,7 @@ class CustomerResponse(BaseModel):
     operator_ref: Optional[str] = None
     created_at: datetime
     updated_at: datetime
+    spending_summary: Optional[List[CurrencySpendSummary]] = None
 
 
 class CustomerListResponse(BaseModel):
@@ -169,4 +177,13 @@ class CustomerListResponse(BaseModel):
     total: int = Field(..., ge=0)
     page: int = Field(..., ge=1)
     page_size: int = Field(..., ge=1, le=100)
-    total_pages: int = Field(..., ge=0)
+    total_pages: Optional[int] = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def compute_total_pages(self) -> "CustomerListResponse":
+        if self.total_pages is None:
+            self.total_pages = (self.total + self.page_size - 1) // self.page_size if self.total > 0 else 0
+        return self
+
+
+PaginatedCustomerResponse = CustomerListResponse

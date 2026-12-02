@@ -4,9 +4,13 @@ Implements request and response schemas for inventory replenishment recommendati
 decision support, and safety stock calculations matching AGENTS.md Section 6.
 """
 
-from typing import Optional
+from decimal import Decimal
+from typing import Any, Literal, Optional
 from datetime import datetime
-from pydantic import BaseModel, Field, ConfigDict, model_validator
+from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
+
+from app.schemas.category import ActionSourceLiteral, WorkspaceLiteral
+from app.services.quantity_validation import QuantityValidationError, parse_exact_decimal
 
 
 class InventoryRecommendationRequest(BaseModel):
@@ -76,3 +80,133 @@ class InventoryRecommendationResponse(BaseModel):
     calculation_explanation: str = Field(..., description="Transparent mathematical breakdown of the recommendation calculation")
     model_used: str = Field(..., description="ML model pipeline version utilized for demand inference")
     timestamp: str = Field(..., description="ISO-8601 timestamp of recommendation calculation")
+
+
+StockStatusLiteral = Literal["in_stock", "low_stock", "out_of_stock", "inactive"]
+
+
+class InventoryStockItemResponse(BaseModel):
+    """M09 read model exposing all five DDR-02/DDR-03 stock metrics and thresholds."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    inventory_id: int
+    product_id: int
+    stock_code: str
+    description: str
+    category_id: Optional[int] = None
+    category_name: Optional[str] = None
+    base_uom: str
+    is_active: bool
+    is_uci_baseline: bool
+    physical_stock: Decimal
+    reserved_stock: Decimal
+    available_stock: Decimal
+    incoming_stock: Decimal
+    projected_available_stock: Decimal
+    minimum_stock: Decimal
+    safety_factor: Decimal
+    stock_status: StockStatusLiteral
+    updated_at: datetime
+
+
+class InventorySummaryResponse(BaseModel):
+    """Whole-inventory aggregate metrics independent of pagination and filters."""
+
+    total_inventory_items: int
+    physical_stock: Decimal
+    reserved_stock: Decimal
+    available_stock: Decimal
+    incoming_stock: Decimal
+    projected_available_stock: Decimal
+
+
+class PaginatedInventoryResponse(BaseModel):
+    """Paginated M09 inventory listing envelope."""
+
+    items: list[InventoryStockItemResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+    summary: InventorySummaryResponse
+
+
+class InventoryAdjustmentCreate(BaseModel):
+    """Request schema for manual stock adjustment or damaged write-off (FEAT-V2-M09-03)."""
+
+    product_id: int = Field(..., ge=1)
+    quantity_delta: Decimal = Field(..., max_digits=14, decimal_places=4)
+    movement_type: Literal["adjustment", "damaged"] = "adjustment"
+    reason: str = Field(..., min_length=1, max_length=255)
+    selected_workspace: Optional[WorkspaceLiteral] = None
+    action_source: ActionSourceLiteral = "UI"
+    operator_ref: Optional[str] = Field(default=None, max_length=64)
+
+    @field_validator("quantity_delta", mode="before")
+    @classmethod
+    def validate_exact_delta(cls, value: Any) -> Decimal:
+        try:
+            parsed = parse_exact_decimal(value)
+        except QuantityValidationError as exc:
+            raise ValueError(str(exc)) from exc
+        if parsed == Decimal("0"):
+            raise ValueError("quantity_delta must be non-zero.")
+        return parsed
+
+    @field_validator("reason")
+    @classmethod
+    def validate_reason(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("reason cannot be empty or whitespace.")
+        return cleaned
+
+    @model_validator(mode="after")
+    def validate_damaged_sign(self) -> "InventoryAdjustmentCreate":
+        if self.movement_type == "damaged" and self.quantity_delta > Decimal("0"):
+            raise ValueError("damaged movement_type requires a negative quantity_delta.")
+        return self
+
+
+class InventoryAdjustmentResponse(BaseModel):
+    """Response schema for an atomic M09 stock adjustment + M10 movement + Tier 1 audit."""
+
+    inventory: InventoryStockItemResponse
+    movement_id: int
+    movement_type: str
+    quantity_delta: Decimal
+    previous_quantity: Decimal
+    resulting_quantity: Decimal
+    reason: str
+    audit_log_id: int
+
+
+class InventorySettingsUpdate(BaseModel):
+    """Request schema for updating M09 minimum_stock and/or safety_factor (FEAT-V2-M09-04/05)."""
+
+    minimum_stock: Optional[Decimal] = Field(
+        default=None, ge=Decimal("0.0000"), max_digits=14, decimal_places=4
+    )
+    safety_factor: Optional[Decimal] = Field(
+        default=None, ge=Decimal("1.00"), max_digits=4, decimal_places=2
+    )
+    selected_workspace: Optional[WorkspaceLiteral] = None
+    action_source: ActionSourceLiteral = "UI"
+    operator_ref: Optional[str] = Field(default=None, max_length=64)
+
+    @field_validator("minimum_stock", "safety_factor", mode="before")
+    @classmethod
+    def validate_exact_setting(cls, value: Any) -> Optional[Decimal]:
+        if value is None:
+            return None
+        try:
+            return parse_exact_decimal(value)
+        except QuantityValidationError as exc:
+            raise ValueError(str(exc)) from exc
+
+    @model_validator(mode="after")
+    def validate_at_least_one_setting(self) -> "InventorySettingsUpdate":
+        if self.minimum_stock is None and self.safety_factor is None:
+            raise ValueError("At least one of minimum_stock or safety_factor must be provided.")
+        return self

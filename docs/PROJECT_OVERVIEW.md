@@ -1,12 +1,15 @@
 # NEXORA — Project Overview
 
 - **Project:** NEXORA – AI-Powered Retail Management & Intelligence System
-- **Document Version:** 2.0 — Approved Architecture & Implementation Reality Alignment
-- **Last Updated:** 26 November 2026
-- **Repository Baseline:** `Lalith-Manohar/LLM-Project1` (Branch `main`, commit `3844cd2b32faed98914a04bf85448007a6bd5cac`)
+- **Document Version:** 2.1 — Integrated MySQL 8 & Multi-Module Prototype Alignment
+- **Last Updated:** 02 December 2026
+- **Repository Baseline:** `Lalith-Manohar/LLM-Project1` (Branch `feat/m02-supplier-management` integrated on top of `main` `968602c`)
 
 > [!IMPORTANT]
-> **Purpose & Scope Distinction:** This document is the concise architectural and implementation entry point for **NEXORA**. Detailed specifications live in the authoritative documents listed in [Section 11](#11-documentation-references-and-version-history). All `18` core operational modules and `4` supporting capabilities are **designed** target architecture, while verified implementation on `main` currently spans **Phase 1 ML demand pipelines, production and experimental forecast inference endpoints, a stateless replenishment recommendation prototype, and a Phase 1 single-screen React forecasting demo** — with **zero live MySQL tables, ORM models, or Alembic migrations** implemented yet.
+> **Purpose & Scope Distinction:** This document is the concise architectural entry point for **NEXORA**. Detailed specifications live in [Section 11](#11-documentation-references-and-version-history) and [`DEVELOPER_INTEGRATION_GUIDE.md`](DEVELOPER_INTEGRATION_GUIDE.md).
+> - **Implemented End-to-End (Backend + MySQL 8 `nexora_db` + React SPA):** `M01` Product Management, `M02` Supplier Management, `M03` Customer Management (baseline), `M04` Sales Management, `M05` Order Management, `M06` Business Intelligence, `M08` Product Lifecycle Intelligence, `M12` Demand Forecasting, and `M14` Predictive Planner (prototype), with Alembic migrations `0001`–`0007_shipping` (`44` tables) and `.\start.ps1` persistent launcher.
+> - **Backend Foundation Only:** `M09` (`inventory_foundation.py`) and `SYS-02` (`audit_service.py`, `outbox_worker.py`).
+> - **Planned / Not Yet Implemented (Hidden in UI):** `M07`, `M10`, `M11`, `M13`, `M15`–`M18`.
 
 ---
 
