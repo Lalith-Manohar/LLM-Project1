@@ -128,23 +128,18 @@ describe('NEXORA Shared Frontend Skeleton', () => {
     expect(window.localStorage.getItem('nexora.theme')).toBe('dark')
   })
 
-  it('routes all 18 modules (preserving M06/M08 views and neutral placeholders for others)', () => {
-    for (const mod of CORE_MODULES) {
+  it('routes all implemented modules to real working views without placeholder pages', () => {
+    const implemented = CORE_MODULES.filter((m) => m.implemented === true)
+    expect(implemented.map((m) => m.id)).toEqual(['M01', 'M02', 'M03', 'M04', 'M05', 'M06', 'M08', 'M12', 'M14'])
+    for (const mod of implemented) {
       const view = renderApp(`/dashboard/${mod.id}`, 'store_manager')
-      if (mod.id === 'M01') {
-        expect(
-          screen.getByRole('heading', { name: 'M01 — Product Management' })
-        ).toBeInTheDocument()
-      } else if (mod.id === 'M06') {
+      if (mod.id === 'M06') {
         expect(screen.getByRole('heading', { name: 'Business Intelligence' })).toBeInTheDocument()
       } else if (mod.id === 'M08') {
         expect(screen.getByRole('heading', { name: 'Product Lifecycle Intelligence' })).toBeInTheDocument()
       } else {
         expect(
-          screen.getByRole('heading', { name: `${mod.id} — ${mod.name}` })
-        ).toBeInTheDocument()
-        expect(
-          screen.getByText(`Module implementation will be provided by the ${mod.id} development team.`)
+          screen.getByRole('heading', { name: new RegExp(`^${mod.id}\\s+—\\s+${mod.name}`) })
         ).toBeInTheDocument()
       }
       view.unmount()

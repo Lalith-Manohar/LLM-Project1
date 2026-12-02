@@ -395,3 +395,4 @@ class ReadinessResponse(BaseModel):
     models: ComponentReadiness
     historical_data: ComponentReadiness
     experimental_models: Optional[ComponentReadiness] = None
+    database: Optional[ComponentReadiness] = None

@@ -3,14 +3,17 @@ FastAPI Application Entry Point
 """
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Response, status
+from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError as SQLAlchemyOperationalError
 from app.core.config import settings
 from app.api.routes import api_router
 from app.schemas.forecast import ReadinessResponse, ComponentReadiness
 from app.services.prediction_service import prediction_service
 from app.services.historical_data_service import historical_data_service
 from app.services.experimental_prediction_service import experimental_prediction_service
+from app.services.setup_service import get_db_readiness
 
 
 @asynccontextmanager
@@ -76,6 +79,16 @@ app.add_middleware(
 app.include_router(api_router, prefix=settings.API_V1_STR)
 
 
+@app.exception_handler(SQLAlchemyOperationalError)
+def handle_db_operational_error(_request: Request, _exc: SQLAlchemyOperationalError):
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={
+            "detail": "Database is not configured or unavailable. Complete the MySQL setup wizard."
+        },
+    )
+
+
 @app.get("/", tags=["General"], summary="Root endpoint")
 def root():
     """Welcome endpoint providing service metadata."""
@@ -111,20 +124,18 @@ def health_check():
         503: {"description": "One or more critical inference subsystems are not ready"}
     }
 )
-def readiness_check(response: Response) -> ReadinessResponse:
-    """Service readiness probe verifying that ML models and historical datasets are ready.
-    
-    Returns HTTP 200 when all models are verified and dataset is indexed.
-    Returns HTTP 503 Service Unavailable if any component is missing or failed to initialize.
-    """
+def readiness_check(response: Response, require_db: bool = False) -> ReadinessResponse:
+    """Service readiness probe verifying ML models, historical dataset, and optional DB readiness."""
     models_status = prediction_service.get_status()
     data_status = historical_data_service.get_status()
     exp_status = experimental_prediction_service.get_status()
     exp_component = ComponentReadiness(**exp_status) if (exp_status.get("models_count", 0) > 0 or exp_status.get("ready")) else None
+    db_component = get_db_readiness()
 
-    is_ready = bool(models_status["ready"] and data_status["ready"])
-    
-    if not is_ready:
+    ml_ready = bool(models_status["ready"] and data_status["ready"])
+    fully_ready = bool(ml_ready and db_component.ready)
+
+    if not ml_ready or (require_db and not db_component.ready):
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return ReadinessResponse(
             status="not_ready",
@@ -132,16 +143,18 @@ def readiness_check(response: Response) -> ReadinessResponse:
             version=settings.VERSION,
             models=ComponentReadiness(**models_status),
             historical_data=ComponentReadiness(**data_status),
-            experimental_models=exp_component
+            experimental_models=exp_component,
+            database=db_component,
         )
 
     return ReadinessResponse(
-        status="ready",
+        status="ready" if fully_ready else "degraded",
         service="backend",
         version=settings.VERSION,
         models=ComponentReadiness(**models_status),
         historical_data=ComponentReadiness(**data_status),
-        experimental_models=exp_component
+        experimental_models=exp_component,
+        database=db_component,
     )
 
 
@@ -152,8 +165,8 @@ def api_v1_health():
 
 
 @app.get(f"{settings.API_V1_STR}/ready", include_in_schema=False)
-def api_v1_ready(response: Response):
-    return readiness_check(response)
+def api_v1_ready(response: Response, require_db: bool = False):
+    return readiness_check(response, require_db=require_db)
 
 
 if __name__ == "__main__":

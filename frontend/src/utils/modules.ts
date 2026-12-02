@@ -40,6 +40,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 1 — Retail Foundation',
     description: 'Catalog SKUs, categories, INR pricing, and UoM conversions.',
     visibleIn: ['store_manager', 'inventory_staff', 'purchase_manager', 'finance_staff'],
+    implemented: true,
   },
   {
     id: 'M02',
@@ -47,6 +48,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 1 — Retail Foundation',
     description: 'Vendor directory, supplier-product mappings, and hierarchical lead times.',
     visibleIn: ['store_manager', 'inventory_staff', 'purchase_manager'],
+    implemented: true,
   },
   {
     id: 'M03',
@@ -54,6 +56,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 1 — Retail Foundation',
     description: 'Manual customer directory, billing/shipping contacts, and soft status control.',
     visibleIn: ['store_manager', 'finance_staff'],
+    implemented: true,
   },
   {
     id: 'M04',
@@ -61,6 +64,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 1 — Retail Foundation',
     description: 'Operational and historical UCI realized sales streams and traceable reversals.',
     visibleIn: ['store_manager', 'finance_staff'],
+    implemented: true,
   },
   {
     id: 'M05',
@@ -68,6 +72,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 1 — Retail Foundation',
     description: 'Draft orders, confirmation stock reservation, partial/full fulfilment, and cancellation.',
     visibleIn: ['store_manager', 'inventory_staff', 'finance_staff'],
+    implemented: true,
   },
   {
     id: 'M06',
@@ -75,6 +80,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 2 — Business Intelligence',
     description: 'Sales trends, country splits, and SKU leaderboards separating GBP vs INR.',
     visibleIn: ['store_manager', 'inventory_staff', 'purchase_manager', 'finance_staff'],
+    implemented: true,
   },
   {
     id: 'M07',
@@ -89,6 +95,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 2 — Business Intelligence',
     description: 'Introduction-to-Discontinued stage tracking with hysteresis and manual retirement.',
     visibleIn: ['store_manager', 'inventory_staff', 'purchase_manager'],
+    implemented: true,
   },
   {
     id: 'M09',
@@ -117,6 +124,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 4 — AI & Predictive Intelligence',
     description: '7/15/30/90-day multi-horizon ML inference and planned B2B operational demand pipelines.',
     visibleIn: ['store_manager', 'inventory_staff', 'purchase_manager', 'finance_staff'],
+    implemented: true,
   },
   {
     id: 'M13',
@@ -131,6 +139,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 4 — AI & Predictive Intelligence',
     description: 'Supplier lead-time demand risk classification (CRITICAL/ELEVATED/SAFE/UNAVAILABLE).',
     visibleIn: ['store_manager', 'inventory_staff', 'purchase_manager'],
+    implemented: true,
   },
   {
     id: 'M15',
@@ -195,7 +204,7 @@ export function getWorkspaceById(id: WorkspaceId): WorkspaceDefinition {
 }
 
 export function getVisibleCoreModules(workspace: WorkspaceId): CoreModuleDefinition[] {
-  return CORE_MODULES.filter((mod) => mod.visibleIn.includes(workspace))
+  return CORE_MODULES.filter((mod) => mod.implemented === true && mod.visibleIn.includes(workspace))
 }
 
 export function getVisibleSupportingCapabilities(workspace: WorkspaceId): SupportingCapabilityDefinition[] {
