@@ -9,6 +9,7 @@ import {
   submitForecast,
   ApiError
 } from './services/api'
+import { CustomerDirectory } from './components/customers/CustomerDirectory'
 import './App.css'
 
 // Preset demo product SKUs from UCI Online Retail II dataset
@@ -21,6 +22,8 @@ const DEMO_SKUS = [
 ]
 
 export const App: React.FC = () => {
+  const [activeView, setActiveView] = useState<'forecast' | 'customers'>('forecast')
+
   // Backend connectivity state
   const [backendHealth, setBackendHealth] = useState<HealthResponse | null>(null)
   const [healthStatus, setHealthStatus] = useState<'checking' | 'online' | 'offline'>('checking')
@@ -139,6 +142,30 @@ export const App: React.FC = () => {
 
       {/* Main Content Layout */}
       <main className="main-content">
+        <div className="m03-view-tabs" role="tablist" aria-label="Application Modules">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === 'forecast'}
+            className={activeView === 'forecast' ? 'm03-btn-primary' : 'm03-btn-secondary'}
+            onClick={() => setActiveView('forecast')}
+          >
+            Demand Forecasting
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === 'customers'}
+            className={activeView === 'customers' ? 'm03-btn-primary' : 'm03-btn-secondary'}
+            onClick={() => setActiveView('customers')}
+          >
+            Customer Management (M03)
+          </button>
+        </div>
+
+        {activeView === 'customers' ? (
+          <CustomerDirectory />
+        ) : (
         <div className="grid-layout">
           {/* Left Column: Form & Inputs */}
           <div className="card control-card">
@@ -393,6 +420,7 @@ export const App: React.FC = () => {
             )}
           </div>
         </div>
+        )}
       </main>
 
       {/* Footer */}
