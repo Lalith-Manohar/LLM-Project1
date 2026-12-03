@@ -27,8 +27,27 @@ function fmtMetric(val: unknown): string {
 }
 
 export function ModelMetricsPanel({ metrics, info, loading }: ModelMetricsPanelProps) {
-  const horizonEntries = Object.entries(metrics?.horizons ?? {})
+  const modelEntries = Object.entries(metrics?.models ?? {})
+  const legacyEntries = Object.entries(metrics?.horizons ?? {})
+  const rows =
+    modelEntries.length > 0
+      ? modelEntries.map(([key, entry]) => ({
+          key,
+          modelName: String(entry.best_metrics?.model_name ?? entry.selected_model ?? '—'),
+          mae: entry.best_metrics?.mae,
+          rmse: entry.best_metrics?.rmse,
+          wape: entry.best_metrics?.wape,
+        }))
+      : legacyEntries.map(([key, row]) => ({
+          key,
+          modelName: String(row.model_name ?? '—'),
+          mae: row.mae,
+          rmse: row.rmse,
+          wape: row.wape,
+        }))
+
   const featureCols = Array.isArray(info?.feature_columns) ? info.feature_columns : []
+  const activeModels = info?.active_models ? Object.entries(info.active_models) : []
 
   return (
     <Card>
@@ -40,17 +59,41 @@ export function ModelMetricsPanel({ metrics, info, loading }: ModelMetricsPanelP
               Read-only pre-trained scikit-learn pipelines (no HTTP-triggered training)
             </CardDescription>
           </div>
-          {info?.version && (
-            <Badge className="border-indigo-200 bg-indigo-50 text-indigo-800">
-              {String(info.version)}
-            </Badge>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {info?.status && (
+              <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800">
+                Status: {String(info.status)}
+              </Badge>
+            )}
+            {info?.version && (
+              <Badge className="border-indigo-200 bg-indigo-50 text-indigo-800">
+                v{String(info.version)}
+              </Badge>
+            )}
+          </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        {(metrics?.backtesting_strategy || metrics?.training_timestamp || info?.scikit_learn_version) && (
+          <div className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 sm:grid-cols-3">
+            <div>
+              <span className="font-semibold text-slate-500">Backtesting:</span>{' '}
+              {metrics?.backtesting_strategy ?? 'Chronological out-of-time'}
+            </div>
+            <div>
+              <span className="font-semibold text-slate-500">Trained At:</span>{' '}
+              {metrics?.training_timestamp ?? '—'}
+            </div>
+            <div>
+              <span className="font-semibold text-slate-500">Runtime:</span>{' '}
+              scikit-learn {info?.scikit_learn_version ?? '—'}
+            </div>
+          </div>
+        )}
+
         {loading ? (
           <p className="text-sm text-slate-500">Loading model metadata and benchmark metrics...</p>
-        ) : horizonEntries.length === 0 ? (
+        ) : rows.length === 0 ? (
           <p className="text-sm text-slate-500">Model benchmark metadata unavailable.</p>
         ) : (
           <Table>
@@ -60,14 +103,14 @@ export function ModelMetricsPanel({ metrics, info, loading }: ModelMetricsPanelP
                 <TableHead>Model</TableHead>
                 <TableHead className="text-right">MAE</TableHead>
                 <TableHead className="text-right">RMSE</TableHead>
-                <TableHead className="text-right">WAPE</TableHead>
+                <TableHead className="text-right">WAPE (%)</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {horizonEntries.map(([key, row]) => (
-                <TableRow key={key}>
-                  <TableCell className="font-medium">{key}</TableCell>
-                  <TableCell className="text-slate-600">{String(row.model_name ?? '—')}</TableCell>
+              {rows.map((row) => (
+                <TableRow key={row.key}>
+                  <TableCell className="font-medium">{row.key}</TableCell>
+                  <TableCell className="text-slate-600">{row.modelName}</TableCell>
                   <TableCell className="text-right tabular-nums">{fmtMetric(row.mae)}</TableCell>
                   <TableCell className="text-right tabular-nums">{fmtMetric(row.rmse)}</TableCell>
                   <TableCell className="text-right tabular-nums">{fmtMetric(row.wape)}</TableCell>
@@ -75,6 +118,19 @@ export function ModelMetricsPanel({ metrics, info, loading }: ModelMetricsPanelP
               ))}
             </TableBody>
           </Table>
+        )}
+
+        {activeModels.length > 0 && (
+          <div className="flex flex-wrap gap-2 text-xs">
+            {activeModels.map(([horizonKey, estimatorName]) => (
+              <span
+                key={horizonKey}
+                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-slate-700"
+              >
+                <span className="font-semibold text-indigo-700">{horizonKey}:</span> {estimatorName}
+              </span>
+            ))}
+          </div>
         )}
 
         {featureCols.length > 0 && (

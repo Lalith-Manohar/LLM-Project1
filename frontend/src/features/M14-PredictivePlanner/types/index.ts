@@ -92,3 +92,31 @@ export interface EvaluateSkuResponse {
   evaluation: PlannerSkuEvaluation
   persisted_forecast_id: number | null
 }
+
+export interface InventoryRecommendRequest {
+  stock_code: string
+  current_stock: number
+  lead_time_days: number
+  review_period_days: number
+  safety_stock_days: number
+  use_experimental?: boolean
+}
+
+export interface InventoryRecommendResponse {
+  stock_code: string
+  current_stock: number
+  lead_time_days: number
+  review_period_days: number
+  coverage_period_days: number
+  forecast_demand: number
+  daily_demand_rate: number
+  safety_stock_days: number
+  safety_stock: number
+  target_stock: number
+  recommended_purchase_quantity: number
+  stock_condition: RiskStatus | string
+  recommendation: string
+  calculation_explanation: string
+  model_used: string
+  timestamp: string
+}

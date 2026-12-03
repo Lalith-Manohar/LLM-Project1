@@ -2,6 +2,8 @@ import { ApiError, apiClient } from '@/services/api/client'
 import type { WorkspaceId } from '@/types/workspace'
 import type {
   EvaluateSkuResponse,
+  InventoryRecommendRequest,
+  InventoryRecommendResponse,
   PlannerRecommendationsResponse,
   RiskStatus,
 } from '../types'
@@ -52,6 +54,15 @@ export async function evaluatePlannerSku(
   workspace: WorkspaceId
 ): Promise<EvaluateSkuResponse> {
   return apiClient.post<EvaluateSkuResponse>('/api/v1/planner/evaluate-sku', payload, {
+    headers: workspaceHeaders(workspace),
+  })
+}
+
+export async function requestInventoryRecommendation(
+  payload: InventoryRecommendRequest,
+  workspace: WorkspaceId
+): Promise<InventoryRecommendResponse> {
+  return apiClient.post<InventoryRecommendResponse>('/api/v1/inventory/recommend', payload, {
     headers: workspaceHeaders(workspace),
   })
 }

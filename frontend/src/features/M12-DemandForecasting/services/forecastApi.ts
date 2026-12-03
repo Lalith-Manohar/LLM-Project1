@@ -2,6 +2,8 @@ import { ApiError, apiClient } from '@/services/api/client'
 import type { WorkspaceId } from '@/types/workspace'
 import type {
   CatalogSkuListResponse,
+  ForecastApiResponse,
+  ForecastRequestPayload,
   ModelInfoResponse,
   ModelMetricsResponse,
   SkuForecastLookupResponse,
@@ -72,4 +74,22 @@ export async function fetchSkuForecast(
     `/api/v1/forecast/sku/${encodeURIComponent(skuId.trim())}?${qs.toString()}`,
     { headers: workspaceHeaders(workspace) }
   )
+}
+
+export async function postForecast(
+  payload: ForecastRequestPayload,
+  workspace: WorkspaceId
+): Promise<ForecastApiResponse> {
+  return apiClient.post<ForecastApiResponse>('/api/v1/forecast/', payload, {
+    headers: workspaceHeaders(workspace),
+  })
+}
+
+export async function postForecastPredict(
+  payload: ForecastRequestPayload,
+  workspace: WorkspaceId
+): Promise<ForecastApiResponse> {
+  return apiClient.post<ForecastApiResponse>('/api/v1/forecast/predict', payload, {
+    headers: workspaceHeaders(workspace),
+  })
 }

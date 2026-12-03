@@ -69,12 +69,16 @@ export function ForecastHorizonChart({ details, stockCode }: ForecastHorizonChar
               <TableHead>Model</TableHead>
               <TableHead className="text-right">Predicted Units (y&#770; &ge; 0)</TableHead>
               <TableHead className="text-right">Daily Average</TableHead>
+              <TableHead className="text-right">WAPE (%)</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {details.map((item) => {
               const clampedUnits = Math.max(0, Number(item.predicted_demand) || 0)
               const dailyAvg = item.horizon_days > 0 ? clampedUnits / item.horizon_days : 0
+              const wapeVal = item.wape !== undefined && item.wape !== null && Number.isFinite(Number(item.wape))
+                ? `${Number(item.wape).toFixed(2)}%`
+                : '—'
               return (
                 <TableRow key={item.horizon_days}>
                   <TableCell className="font-medium">D_{item.horizon_days} ({item.horizon_days}d)</TableCell>
@@ -87,6 +91,9 @@ export function ForecastHorizonChart({ details, stockCode }: ForecastHorizonChar
                   </TableCell>
                   <TableCell className="text-right tabular-nums text-slate-600">
                     {dailyAvg.toFixed(2)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums text-slate-600">
+                    {wapeVal}
                   </TableCell>
                 </TableRow>
               )

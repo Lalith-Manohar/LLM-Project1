@@ -17,12 +17,6 @@ import type { SupportedHorizon } from '../types'
 
 const ALL_HORIZONS: SupportedHorizon[] = [7, 15, 30, 90]
 
-const SOURCE_LABELS: Record<string, string> = {
-  ml_historical: 'ML Historical Pipeline',
-  persisted_mysql: 'Persisted MySQL Forecast',
-  operational_fallback: 'Operational Fallback (M01)',
-}
-
 export function DemandForecastingView() {
   const { activeWorkspace } = useWorkspace()
   const {
@@ -33,9 +27,14 @@ export function DemandForecastingView() {
     setSelectedSku,
     selectedHorizons,
     toggleHorizon,
+    inferenceMode,
+    setInferenceMode,
+    manualFeatures,
+    setManualFeatures,
     persistToDb,
     setPersistToDb,
     forecast,
+    horizonsMeta,
     modelMetrics,
     modelInfo,
     loadingForecast,
@@ -44,6 +43,11 @@ export function DemandForecastingView() {
     error,
     runForecast,
   } = useDemandForecast(activeWorkspace)
+
+  const updateFeature = (field: keyof typeof manualFeatures, raw: string) => {
+    const parsed = Math.max(0, Number(raw) || 0)
+    setManualFeatures((prev) => ({ ...prev, [field]: parsed }))
+  }
 
   return (
     <div className="space-y-6">
@@ -147,19 +151,137 @@ export function DemandForecastingView() {
                     )
                   })}
                 </div>
+                {horizonsMeta?.horizon_definitions && (
+                  <div className="grid gap-1.5 rounded-md border border-slate-200 bg-slate-50 p-2 text-[11px] text-slate-600">
+                    {Object.entries(horizonsMeta.horizon_definitions).map(([key, def]) => (
+                      <div key={key}>
+                        <span className="font-semibold text-slate-800">{key}:</span> {def}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
+              <div className="space-y-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Inference Mode
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={inferenceMode === 'auto_post' ? 'primary' : 'outline'}
+                    onClick={() => {
+                      setInferenceMode('auto_post')
+                      setPersistToDb(false)
+                    }}
+                  >
+                    ML Auto-Features (POST /forecast/)
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={inferenceMode === 'predict_manual' ? 'primary' : 'outline'}
+                    onClick={() => {
+                      setInferenceMode('predict_manual')
+                      setPersistToDb(false)
+                    }}
+                  >
+                    Manual Features (POST /predict)
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={inferenceMode === 'catalog_lookup' ? 'primary' : 'outline'}
+                    onClick={() => setInferenceMode('catalog_lookup')}
+                  >
+                    Catalog / MySQL Lookup
+                  </Button>
+                </div>
+              </div>
+
+              {inferenceMode === 'predict_manual' && (
+                <div className="grid grid-cols-2 gap-2 rounded-md border border-slate-200 bg-slate-50 p-3 sm:grid-cols-3">
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600">Lag 1d</label>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.1"
+                      value={manualFeatures.lag_1}
+                      onChange={(e) => updateFeature('lag_1', e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600">Lag 7d</label>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.1"
+                      value={manualFeatures.lag_7}
+                      onChange={(e) => updateFeature('lag_7', e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600">Lag 14d</label>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.1"
+                      value={manualFeatures.lag_14}
+                      onChange={(e) => updateFeature('lag_14', e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600">Lag 28d</label>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.1"
+                      value={manualFeatures.lag_28}
+                      onChange={(e) => updateFeature('lag_28', e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600">Rolling Mean 7d</label>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.1"
+                      value={manualFeatures.rolling_mean_7}
+                      onChange={(e) => updateFeature('rolling_mean_7', e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium text-slate-600">Rolling Mean 28d</label>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.1"
+                      value={manualFeatures.rolling_mean_28}
+                      onChange={(e) => updateFeature('rolling_mean_28', e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <label className="flex items-center gap-2 text-xs text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={persistToDb}
-                    onChange={(e) => setPersistToDb(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-indigo-600"
-                  />
-                  <Database className="h-3.5 w-3.5 text-slate-500" />
-                  Persist run to MySQL (`forecasts`)
-                </label>
+                {inferenceMode === 'catalog_lookup' ? (
+                  <label className="flex items-center gap-2 text-xs text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={persistToDb}
+                      onChange={(e) => setPersistToDb(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                    />
+                    <Database className="h-3.5 w-3.5 text-slate-500" />
+                    Persist run to MySQL (`forecasts`)
+                  </label>
+                ) : (
+                  <span className="text-xs text-slate-500">
+                    Read-only inference; no model retraining or stockout math in M12.
+                  </span>
+                )}
 
                 <Button
                   type="button"
@@ -185,15 +307,27 @@ export function DemandForecastingView() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
             <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800">
-              {SOURCE_LABELS[forecast.source] ?? forecast.source}
+              {forecast.source_label}
             </Badge>
             <span>Model: {forecast.model_version}</span>
+            {forecast.observation_date && (
+              <span>Cutoff: {forecast.observation_date}</span>
+            )}
+            {forecast.history_days !== undefined && forecast.history_days !== null && (
+              <span>History: {forecast.history_days} days</span>
+            )}
             {forecast.persisted_to_db && (
               <Badge className="border-indigo-200 bg-indigo-50 text-indigo-800">
-                Persisted ({forecast.persisted_runs.length} rows)
+                Persisted ({forecast.persisted_count} rows)
               </Badge>
             )}
           </div>
+
+          {forecast.warnings.length > 0 && (
+            <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              {forecast.warnings.join(' ')}
+            </div>
+          )}
 
           <ForecastHorizonChart
             details={forecast.forecast_details}

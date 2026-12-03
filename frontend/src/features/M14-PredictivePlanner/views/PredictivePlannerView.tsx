@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ArrowRight, RefreshCw, Search, ShieldAlert } from 'lucide-react'
 import {
   Badge,
@@ -16,6 +17,7 @@ import {
   TableRow,
 } from '@/components/shared'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
+import { InventoryRecommendPanel, type RecommendPrefill } from '../components/InventoryRecommendPanel'
 import { PlannerKpiCards } from '../components/PlannerKpiCards'
 import { SkuEvaluationModal } from '../components/SkuEvaluationModal'
 import { usePredictivePlanner } from '../hooks/usePredictivePlanner'
@@ -32,6 +34,7 @@ const RISK_BADGE_CLASSES: Record<RiskStatus, string> = {
 
 export function PredictivePlannerView() {
   const { activeWorkspace } = useWorkspace()
+  const [calcPrefill, setCalcPrefill] = useState<RecommendPrefill | null>(null)
   const {
     horizonDays,
     setHorizonDays,
@@ -90,6 +93,8 @@ export function PredictivePlannerView() {
         activeFilter={riskFilter}
         onSelectFilter={setRiskFilter}
       />
+
+      <InventoryRecommendPanel workspace={activeWorkspace} prefill={calcPrefill} />
 
       <Card>
         <CardHeader>
@@ -202,16 +207,32 @@ export function PredictivePlannerView() {
                         {row.calculation.recommended_reorder_qty.toFixed(2)}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={evaluatingSku}
-                          onClick={() => void inspectSku(row.product_id)}
-                        >
-                          M11 Preview
-                          <ArrowRight className="ml-1 h-3 w-3" />
-                        </Button>
+                        <div className="flex justify-end gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              setCalcPrefill({
+                                stock_code: row.stock_code,
+                                current_stock: row.stock_metrics.available_stock,
+                                lead_time_days: row.supplier_info.lead_time_days,
+                              })
+                            }
+                          >
+                            Calculate
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={evaluatingSku}
+                            onClick={() => void inspectSku(row.product_id)}
+                          >
+                            M11 Preview
+                            <ArrowRight className="ml-1 h-3 w-3" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))
