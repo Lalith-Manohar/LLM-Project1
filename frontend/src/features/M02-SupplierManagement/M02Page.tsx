@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { RelatedModulesMenu } from '@/components/shared/RelatedModulesMenu'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { SupplierProductsPanel } from './components/SupplierProductsPanel'
 import { formatM02ApiError, m02Api } from './services/m02Api'
@@ -44,7 +45,7 @@ export function M02Page() {
 
   useEffect(() => {
     void loadSuppliers()
-  }, [activeFilter])
+  }, [activeFilter, activeWorkspace])
 
   const resetForm = () => {
     setEditingId(null)
@@ -58,18 +59,30 @@ export function M02Page() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
-    const payload = {
-      supplier_name: name,
-      contact_person: contact || undefined,
-      email: email || undefined,
-      phone: phone || undefined,
-      lead_time_days: leadTime ? Number(leadTime) : undefined,
-    }
     try {
       if (editingId) {
-        await m02Api.updateSupplier(editingId, payload, activeWorkspace)
+        await m02Api.updateSupplier(
+          editingId,
+          {
+            supplier_name: name,
+            contact_person: contact.trim() || null,
+            email: email.trim() || null,
+            phone: phone.trim() || null,
+            lead_time_days: leadTime ? Number(leadTime) : null,
+          },
+          activeWorkspace
+        )
       } else {
-        await m02Api.createSupplier(payload, activeWorkspace)
+        await m02Api.createSupplier(
+          {
+            supplier_name: name,
+            contact_person: contact.trim() || undefined,
+            email: email.trim() || undefined,
+            phone: phone.trim() || undefined,
+            lead_time_days: leadTime ? Number(leadTime) : undefined,
+          },
+          activeWorkspace
+        )
       }
       resetForm()
       await loadSuppliers()
@@ -173,6 +186,7 @@ export function M02Page() {
                     >
                       Mappings
                     </button>
+                    <RelatedModulesMenu entityType="supplier" entityId={sup.id} />
                     <button
                       type="button"
                       onClick={() => {

@@ -29,11 +29,11 @@ export interface SupplierCreatePayload {
 
 export interface SupplierUpdatePayload {
   supplier_name?: string
-  contact_person?: string
-  email?: string
-  phone?: string
-  address?: string
-  lead_time_days?: number
+  contact_person?: string | null
+  email?: string | null
+  phone?: string | null
+  address?: string | null
+  lead_time_days?: number | null
 }
 
 export interface SupplierProduct {

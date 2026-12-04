@@ -29,6 +29,27 @@ export type SupportingCapabilityId = 'SYS-01' | 'SYS-02' | 'SYS-03' | 'SYS-04'
 
 export type NavItemId = CoreModuleId | SupportingCapabilityId
 
+export type ConsolidatedTabId =
+  | 'catalog-suppliers'
+  | 'sales-orders'
+  | 'business-insights'
+  | 'seasonality-lifecycle'
+  | 'inventory-movements'
+  | 'procurement-planning'
+  | 'forecasting-planning'
+  | 'anomaly-detection'
+  | 'returns'
+  | 'finance'
+  | 'shipping-delivery'
+
+export interface ConsolidatedTabDefinition {
+  id: ConsolidatedTabId
+  name: string
+  group: ModuleGroupName
+  description: string
+  moduleIds: CoreModuleId[]
+}
+
 export type ModuleStatus = 'completed' | 'partial' | 'foundation' | 'placeholder'
 
 export interface CoreModuleDefinition {

@@ -88,9 +88,12 @@ def update_supplier(
         raise SupplierNotFoundError(f"Supplier {supplier_id} not found.")
     before = {"supplier_name": row.supplier_name, "lead_time_days": row.lead_time_days}
     for field in ("supplier_name", "contact_person", "email", "phone", "address", "lead_time_days"):
+        if field not in payload.model_fields_set:
+            continue
         val = getattr(payload, field)
-        if val is not None:
-            setattr(row, field, val.strip() if isinstance(val, str) and field == "supplier_name" else val)
+        if field == "supplier_name" and val is None:
+            continue
+        setattr(row, field, val.strip() if isinstance(val, str) else val)
     row.selected_workspace = workspace or row.selected_workspace
     row.operator_ref = payload.operator_ref or row.operator_ref
     session.flush()

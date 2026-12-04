@@ -40,6 +40,7 @@ export function AppRouter() {
       <Route path="/setup" element={<SetupWizardPage onSetupComplete={() => setNeedsSetup(false)} />} />
       <Route path="/" element={<WorkspaceSelectionPage />} />
       <Route path="/dashboard" element={<DashboardPage />} />
+      <Route path="/dashboard/tab/:tabId" element={<DashboardPage />} />
       <Route path="/dashboard/:moduleId" element={<DashboardPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

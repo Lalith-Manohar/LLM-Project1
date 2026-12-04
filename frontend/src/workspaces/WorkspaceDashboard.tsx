@@ -12,7 +12,12 @@ import {
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { apiClient } from '@/services/api/client'
 import type { ModuleStatus } from '@/types/workspace'
-import { getModuleStatusLabel, getVisibleCoreModules, getWorkspaceById } from '@/utils/modules'
+import {
+  getModuleStatusLabel,
+  getTabModulesForWorkspace,
+  getVisibleConsolidatedTabs,
+  getWorkspaceById,
+} from '@/utils/modules'
 
 interface LiveOverview {
   productsTotal: number | null
@@ -26,7 +31,7 @@ interface LiveOverview {
 export function WorkspaceDashboard() {
   const { activeWorkspace } = useWorkspace()
   const workspace = getWorkspaceById(activeWorkspace)
-  const visibleModules = getVisibleCoreModules(activeWorkspace)
+  const visibleTabs = getVisibleConsolidatedTabs(activeWorkspace)
   const [overview, setOverview] = useState<LiveOverview>({
     productsTotal: null,
     suppliersTotal: null,
@@ -87,7 +92,7 @@ export function WorkspaceDashboard() {
             <p className="text-sm text-slate-600 dark:text-slate-300">{workspace.shortDescription}</p>
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400">
-            {visibleModules.length} modules available in this workspace
+            {visibleTabs.length} workflows available in this workspace
           </div>
         </CardContent>
       </Card>
@@ -111,39 +116,47 @@ export function WorkspaceDashboard() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleModules.map((mod) => (
-            <Link key={mod.id} to={`/dashboard/${mod.id}`} className="group block focus:outline-none">
-              <Card className="h-full transition-colors group-hover:border-blue-400 dark:group-hover:border-blue-500">
-                <CardHeader className="flex flex-row items-center justify-between border-b-0 pb-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
-                      <Layers className="h-4 w-4" />
+          {visibleTabs.map((tab) => {
+            const tabMods = getTabModulesForWorkspace(tab.id, activeWorkspace)
+            return (
+              <Link key={tab.id} to={`/dashboard/tab/${tab.id}`} className="group block focus:outline-none">
+                <Card className="h-full transition-colors group-hover:border-blue-400 dark:group-hover:border-blue-500">
+                  <CardHeader className="flex flex-row items-center justify-between border-b-0 pb-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+                        <Layers className="h-4 w-4" />
+                      </div>
+                      <span className="font-mono text-xs font-semibold text-teal-700 dark:text-teal-400">
+                        {tabMods.map((m) => m.id).join(' · ')}
+                      </span>
                     </div>
-                    <span className="font-mono text-xs font-semibold text-teal-700 dark:text-teal-400">{mod.id}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <StatusBadge
-                      variant={
-                        ({
-                          completed: 'success',
-                          partial: 'warning',
-                          foundation: 'info',
-                          placeholder: 'neutral',
-                        } as Record<ModuleStatus, 'success' | 'warning' | 'info' | 'neutral'>)[mod.status]
-                      }
-                    >
-                      {getModuleStatusLabel(mod.status)}
-                    </StatusBadge>
-                    <ArrowRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
-                  </div>
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <CardTitle className="text-sm">{mod.name}</CardTitle>
-                  <CardDescription className="mt-1 text-xs">{mod.description}</CardDescription>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {tabMods.map((mod) => (
+                        <StatusBadge
+                          key={mod.id}
+                          variant={
+                            ({
+                              completed: 'success',
+                              partial: 'warning',
+                              foundation: 'info',
+                              placeholder: 'neutral',
+                            } as Record<ModuleStatus, 'success' | 'warning' | 'info' | 'neutral'>)[mod.status]
+                          }
+                        >
+                          {mod.id}: {getModuleStatusLabel(mod.status)}
+                        </StatusBadge>
+                      ))}
+                      <ArrowRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
+                    </div>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <CardTitle className="text-sm">{tab.name}</CardTitle>
+                    <CardDescription className="mt-1 text-xs">{tab.description}</CardDescription>
+                  </CardContent>
+                </Card>
+              </Link>
+            )
+          })}
         </div>
       </section>
     </div>

@@ -2,17 +2,37 @@ import { Navigate, useParams } from 'react-router-dom'
 import { DashboardLayout } from '@/app/layouts/DashboardLayout'
 import { MODULE_PAGES } from '@/app/router/moduleRoutes'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
+import { ConsolidatedTabPage } from '@/pages/Dashboard/ConsolidatedTabPage'
 import { AuditHistoryPage } from '@/system/AuditHistoryPage'
 import { NotificationsPage } from '@/system/NotificationsPage'
 import { ReportsExportsPage } from '@/system/ReportsExportsPage'
 import { UserManagementPage } from '@/system/UserManagementPage'
 import type { CoreModuleId } from '@/types/workspace'
-import { getVisibleCoreModules } from '@/utils/modules'
+import {
+  getConsolidatedTabById,
+  getTabModulesForWorkspace,
+  getVisibleCoreModules,
+} from '@/utils/modules'
 import { WorkspaceDashboard } from '@/workspaces/WorkspaceDashboard'
 
 export function DashboardPage() {
-  const { moduleId } = useParams<{ moduleId?: string }>()
+  const { moduleId, tabId } = useParams<{ moduleId?: string; tabId?: string }>()
   const { activeWorkspace } = useWorkspace()
+
+  if (tabId) {
+    const tab = getConsolidatedTabById(tabId)
+    const allowedModules = tab ? getTabModulesForWorkspace(tab.id, activeWorkspace) : []
+    if (!tab || allowedModules.length === 0) {
+      return <Navigate to="/dashboard" replace />
+    }
+    return (
+      <DashboardLayout>
+        <div className="mx-auto max-w-6xl">
+          <ConsolidatedTabPage tab={tab} allowedModules={allowedModules} />
+        </div>
+      </DashboardLayout>
+    )
+  }
 
   if (!moduleId) {
     return (

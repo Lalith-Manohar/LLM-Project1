@@ -16,7 +16,12 @@ import {
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import type { ModuleGroupName } from '@/types/workspace'
 import { cn } from '@/utils/cn'
-import { CORE_MODULES, getModuleStatusLabel, getVisibleCoreModules } from '@/utils/modules'
+import {
+  CORE_MODULES,
+  getConsolidatedTabById,
+  getTabModulesForWorkspace,
+  getVisibleConsolidatedTabs,
+} from '@/utils/modules'
 
 const SIDEBAR_COLLAPSED_KEY = 'nexora.sidebarCollapsed'
 
@@ -44,21 +49,23 @@ interface SidebarProps {
 
 export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   const { activeWorkspace } = useWorkspace()
-  const { moduleId } = useParams<{ moduleId?: string }>()
-  const visibleCore = getVisibleCoreModules(activeWorkspace)
+  const { moduleId, tabId } = useParams<{ moduleId?: string; tabId?: string }>()
+  const visibleTabs = getVisibleConsolidatedTabs(activeWorkspace)
+
+  const activeGroup =
+    getConsolidatedTabById(tabId)?.group ??
+    CORE_MODULES.find((m) => m.id === moduleId)?.group
 
   const [collapsed, setCollapsed] = useState<boolean>(readInitialCollapsed)
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
-    const activeMod = CORE_MODULES.find((m) => m.id === moduleId)
-    return activeMod ? { [activeMod.group]: true } : {}
-  })
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() =>
+    activeGroup ? { [activeGroup]: true } : {}
+  )
 
   useEffect(() => {
-    const activeMod = CORE_MODULES.find((m) => m.id === moduleId)
-    if (activeMod) {
-      setExpandedGroups((prev) => (prev[activeMod.group] ? prev : { ...prev, [activeMod.group]: true }))
+    if (activeGroup) {
+      setExpandedGroups((prev) => (prev[activeGroup] ? prev : { ...prev, [activeGroup]: true }))
     }
-  }, [moduleId])
+  }, [activeGroup])
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -107,7 +114,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
         <div className="flex items-center justify-between border-b border-slate-800 px-3 py-3">
           {!collapsed && (
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Navigation ({visibleCore.length})
+              Navigation ({visibleTabs.length})
             </span>
           )}
           <div className="flex items-center gap-1">
@@ -149,8 +156,8 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
 
           <div className="space-y-3">
             {MODULE_GROUPS.map((group) => {
-              const items = visibleCore.filter((m) => m.group === group)
-              if (items.length === 0) return null
+              const groupTabs = visibleTabs.filter((t) => t.group === group)
+              if (groupTabs.length === 0) return null
               const shortGroup = group.replace(/^Group \d+ — /, '')
               const isExpanded = collapsed || Boolean(expandedGroups[group])
 
@@ -174,31 +181,34 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
 
                   {isExpanded && (
                     <ul className="mt-1 space-y-0.5">
-                      {items.map((mod) => (
-                        <li key={mod.id}>
-                          <NavLink
-                            to={`/dashboard/${mod.id}`}
-                            onClick={onCloseMobile}
-                            title={`${mod.id} — ${mod.name}`}
-                            className={({ isActive }) => linkClass(isActive)}
-                          >
-                            {collapsed ? (
-                              <span className="font-mono text-[11px] font-semibold">{mod.id}</span>
-                            ) : (
-                              <>
-                                <Layers className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                                <span className="w-7 shrink-0 font-mono text-[11px] text-slate-400">
-                                  {mod.id}
+                      {groupTabs.map((tab) => {
+                        const tabMods = getTabModulesForWorkspace(tab.id, activeWorkspace)
+                        const modCodeSummary = tabMods.map((m) => m.id).join('+')
+                        return (
+                          <li key={tab.id}>
+                            <NavLink
+                              to={`/dashboard/tab/${tab.id}`}
+                              onClick={onCloseMobile}
+                              title={`${tab.name} (${modCodeSummary})`}
+                              className={({ isActive }) => linkClass(isActive)}
+                            >
+                              {collapsed ? (
+                                <span className="font-mono text-[11px] font-semibold">
+                                  {tabMods[0]?.id ?? tab.moduleIds[0]}
                                 </span>
-                                <span className="flex-1 truncate">{mod.name}</span>
-                                <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
-                                  {getModuleStatusLabel(mod.status)}
-                                </span>
-                              </>
-                            )}
-                          </NavLink>
-                        </li>
-                      ))}
+                              ) : (
+                                <>
+                                  <Layers className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                                  <span className="flex-1 truncate">{tab.name}</span>
+                                  <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-300">
+                                    {modCodeSummary}
+                                  </span>
+                                </>
+                              )}
+                            </NavLink>
+                          </li>
+                        )
+                      })}
                     </ul>
                   )}
                 </div>
