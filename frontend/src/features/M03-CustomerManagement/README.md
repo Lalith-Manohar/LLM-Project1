@@ -1,7 +1,7 @@
 # M03 — Customer Management
 
 - **Module ID & Official Name:** `M03` — Customer Management
-- **Implementation Status:** `Partial` (registry status in `frontend/src/utils/modules.ts`)
+- **Implementation Status:** `Not Implemented`
 - **Provisional Developer Ownership:** Developer 1 (Retail Foundation)
 
 ## Purpose
@@ -23,8 +23,5 @@ Manage manually entered customer records, billing/shipping contacts, and soft cu
 
 > **Important:** `M03` is visible in the UI **only** to `Store Manager (Admin)` and `Finance Staff`. This is **UI navigation visibility only — NOT security authorization, authentication, or server-side RBAC**.
 
-## Current Implementation
-
-Customer API routes are registered under `/api/v1/customers` (3 OpenAPI paths in the release check). Customer details include currency-separated spending summaries; optional fields can be cleared; guest-customer initialization is idempotent. Customer contextual navigation is available.
-
-The module registry status describes the current module classification; it does not mean every target feature in the Technical Blueprint is complete. Workspace visibility is frontend navigation context, not backend authentication/RBAC.
+## Known Backend / API Integration Status
+- Operational customer CRUD endpoints (`/api/v1/customers`) are **PLANNED** (not yet implemented on `main`).

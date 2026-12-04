@@ -1,8 +1,5 @@
 # NEXORA Frontend — React + TypeScript + Vite SPA
 
-> **Current frontend implementation — 5 December 2026:** The dashboard now uses five expandable groups and eleven consolidated workflow tabs at `/dashboard/tab/:tabId`; inner module selection is reflected in `?module=`. Legacy `/dashboard/M01`–`/dashboard/M18` routes remain supported. Contextual navigation carries product, supplier, customer, sales-order, and purchase-order context. M02 is shared by Catalog & Suppliers and Procurement & Planning. Workspace filtering is UI navigation context, not backend RBAC. Current status: [release implementation matrix](../docs/IMPLEMENTATION_STATUS_2026-12-05.md).
-
-
 ## 1. Overview
 This directory holds the unified **Two-Page Single Page Application (SPA)** for **NEXORA**:
 - **`/`** — Stakeholder Workspace Selection (`Store Manager (Admin)`, `Inventory Staff`, `Purchase Manager`, `Finance Staff`)

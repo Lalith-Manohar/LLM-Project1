@@ -1,7 +1,7 @@
 # M09 — Inventory Control
 
 - **Module ID & Official Name:** `M09` — Inventory Control
-- **Implementation Status:** `Completed` (registry status in `frontend/src/utils/modules.ts`)
+- **Implementation Status:** `Not Implemented`
 - **Provisional Developer Ownership:** Developer 3 (Inventory & Procurement)
 
 ## Purpose
@@ -22,8 +22,5 @@ Manage live warehouse stock balances across the five required NEXORA metrics (`D
 - `Purchase Manager`: Visible
 - `Finance Staff`: Hidden
 
-## Current Implementation
-
-The existing inventory-control implementation is registered as completed and is exposed under Inventory & Movements.
-
-The registry status is the source of truth for the current UI classification. Target requirements in the Blueprint remain specifications, not evidence of implementation.
+## Known Backend / API Integration Status
+- Live MySQL inventory endpoints are **PLANNED** (not yet implemented on `main`).

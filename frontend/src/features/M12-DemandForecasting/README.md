@@ -1,7 +1,7 @@
 # M12 — Demand Forecasting
 
 - **Module ID & Official Name:** `M12` — Demand Forecasting
-- **Implementation Status:** `Partial` (registry status in `frontend/src/utils/modules.ts`)
+- **Implementation Status:** `Not Implemented` *(new React module view not yet implemented)*
 - **Provisional Developer Ownership:** Developer 2 (Business Intelligence & Predictive)
 
 ## Purpose
@@ -21,8 +21,6 @@ Provide multi-horizon ML demand forecasting (`7`, `15`, `30`, `90` days) from pr
 - `Purchase Manager`: Visible
 - `Finance Staff`: Visible
 
-## Current Implementation
-
-The existing forecasting implementation is registered as partial and is exposed in Forecasting & Planning. It remains distinct from the M14 planning workflow.
-
-The registry status is the source of truth for the current UI classification. Target requirements in the Blueprint remain specifications, not evidence of implementation.
+## Known Backend / API Integration Status
+- **Implemented on `main` (UCI Historical Baseline):** `GET /api/v1/forecast/horizons`, `GET /api/v1/forecast/model-metrics`, `GET /api/v1/forecast/model-info`, `POST /api/v1/forecast/`, `POST /api/v1/forecast/predict` (plus isolated experimental routes under `/api/v1/experimental/*`).
+- **PLANNED:** Operational MySQL B2B demand (`DDR-06`), `forecasts`/`model_runs` persistence, and scheduled retraining.

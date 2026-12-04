@@ -1,7 +1,7 @@
 # M18 — Shipping & Delivery
 
 - **Module ID & Official Name:** `M18` — Shipping & Delivery
-- **Implementation Status:** `Placeholder` (registry status in `frontend/src/utils/modules.ts`)
+- **Implementation Status:** `Not Implemented`
 - **Provisional Developer Ownership:** Developer 4 (Business Operations)
 
 ## Purpose
@@ -20,8 +20,5 @@ Manage internal warehouse pick lists, `1:N` split shipments per order (`DDR-05`)
 - `Finance Staff`: Visible
 - `Purchase Manager`: Hidden
 
-## Current Implementation
-
-M18 remains a placeholder in the current registry and is exposed in Business Operations > Shipping & Delivery; no implemented shipping workflow is claimed.
-
-The registry status is the source of truth for the current UI classification. Target requirements in the Blueprint remain specifications, not evidence of implementation.
+## Known Backend / API Integration Status
+- Internal shipping, pick-list, and delivery event endpoints are **PLANNED** (not yet implemented on `main`).

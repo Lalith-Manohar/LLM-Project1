@@ -1,8 +1,5 @@
 # NEXORA — Development Roadmap
 
-> **Implementation progress update — 5 December 2026:** The repository has progressed beyond the historical Phase 1-only baseline described in this roadmap. PR #12 adds operational M02/M03 integrations, the five-group/eleven-tab SPA navigation, and contextual entity navigation. See [Current Implementation & Release Status](IMPLEMENTATION_STATUS_2026-12-05.md) for the exact module registry classifications and verified test results. The six-phase plan and its target requirements remain planning guidance; do not use old baseline statements as current implementation facts.
-
-
 - **Project:** NEXORA – AI-Powered Retail Management & Intelligence System
 - **Document Version:** 2.0 — Approved Six-Phase Development Plan
 - **Last Updated:** 26 November 2026

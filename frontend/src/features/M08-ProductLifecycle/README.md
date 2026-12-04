@@ -1,7 +1,7 @@
 # M08 — Product Lifecycle Intelligence
 
 - **Module ID & Official Name:** `M08` — Product Lifecycle Intelligence
-- **Implementation Status:** `Completed` (registry status in `frontend/src/utils/modules.ts`)
+- **Implementation Status:** `Not Implemented`
 - **Provisional Developer Ownership:** Developer 2 (Business Intelligence & Predictive)
 
 ## Purpose
@@ -21,8 +21,6 @@ Track product lifecycle stages (`Introduction` through `Discontinued`) with hyst
 - `Purchase Manager`: Visible
 - `Finance Staff`: Hidden
 
-## Current Implementation
-
-The existing `ProductLifecycleView` implementation is registered as completed and is exposed under Seasonality & Lifecycle.
-
-The registry status is the source of truth for the current UI classification. Target requirements in the Blueprint remain specifications, not evidence of implementation.
+## Known Backend / API Integration Status
+- Backend endpoints (`/api/v1/intelligence/lifecycle*`, `/api/v1/intelligence/dead-stock`, `/api/v1/settings/lifecycle*`), `LifecycleRepositoryProtocol`, and `SqlAlchemyLifecycleRepository` (reusing B1 `LifecycleStateService`, `IdempotencyService`, `AuditService`, `OperationalSetting`, and lifecycle tables) are implemented on `main` (offline/SQLite & UCI tests passing; live MySQL `TEST_DATABASE_URL` validation pending).
+- Frontend UI remains a discoverable placeholder in `modules.ts` / `DashboardPage.tsx` for upcoming UI implementation.

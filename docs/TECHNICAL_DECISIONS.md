@@ -1,8 +1,5 @@
 # TECHNICAL_DECISIONS.md — NEXORA Architectural Decision Records (ADR)
 
-> **Implementation note — 5 December 2026:** The current SPA uses consolidated workflow tabs and URL-carried contextual entity navigation as implemented in PR #12. These are implementation-level navigation choices; they do not change the approved database invariants, excluded capabilities, or the rule that workspace context is not general backend authentication/RBAC. See [Current Implementation & Release Status](IMPLEMENTATION_STATUS_2026-12-05.md).
-
-
 This document formally records technical and architectural decisions (`TD-001`–`TD-019`) made across NEXORA's Phase 1 ML, API, and experimental milestones, together with alignment clarifications against the approved v2.x architecture ([`NEXORA — Technical Blueprint v1.0.md`](NEXORA%20%E2%80%94%20Technical%20Blueprint%20v1.0.md) v2.2, [`DATABASE_SCHEMA.md`](DATABASE_SCHEMA.md) v2.9, [`FEATURES_STATUS.md`](FEATURES_STATUS.md) v2.3, [`ML_DOCUMENTATION.md`](ML_DOCUMENTATION.md) v2.0, and [`API_DOCUMENTATION.md`](API_DOCUMENTATION.md) v2.0).
 
 ### Status Governance

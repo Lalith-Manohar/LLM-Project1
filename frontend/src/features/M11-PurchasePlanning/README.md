@@ -1,7 +1,7 @@
 # M11 — Purchase Planning Simulator
 
 - **Module ID & Official Name:** `M11` — Purchase Planning Simulator
-- **Implementation Status:** `Completed` (registry status in `frontend/src/utils/modules.ts`)
+- **Implementation Status:** `Not Implemented`
 - **Provisional Developer Ownership:** Developer 3 (Inventory & Procurement)
 
 ## Purpose
@@ -22,8 +22,5 @@ Support stateless replenishment what-if simulations, Purchase Order (PO) draftin
 - `Purchase Manager`: Visible
 - `Finance Staff`: Hidden
 
-## Current Implementation
-
-The existing purchase-planning implementation is registered as completed and is exposed under Procurement & Planning. Supplier and purchase-order contextual navigation are available.
-
-The registry status is the source of truth for the current UI classification. Target requirements in the Blueprint remain specifications, not evidence of implementation.
+## Known Backend / API Integration Status
+- Purchase simulation and PO workflow endpoints are **PLANNED** (not yet implemented on `main`).

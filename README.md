@@ -4,10 +4,6 @@
 
 ---
 
-## Current Release Status (5 December 2026)
-
-PR [#12](https://github.com/Lalith-Manohar/LLM-Project1/pull/12) is merged into `main` (merge commit `bc0f9f8`); the subsequent M07 implementation is also present on `main` (`73392a5`). The current module status, five-group/eleven-tab navigation, contextual entity navigation, API notes, and verification record are maintained in [Current Implementation & Release Status](docs/IMPLEMENTATION_STATUS_2026-12-05.md).
-
 ## Standard Environment & Database Contract
 
 - **Database Engine:** MySQL `8.0.16+` (`InnoDB`, `utf8mb4`, `utf8mb4_unicode_ci`)
@@ -46,64 +42,38 @@ If you prefer browser-based first-time configuration, start the backend and open
 
 ---
 
-## Current Module Status
+## Implemented Modules in This Release
 
-| Module | Registry status | Notes |
-| :--- | :--- | :--- |
-| M01 Product Management | Completed | Product/catalog workflow |
-| M02 Supplier Management | Partial | Supplier directory and API integration |
-| M03 Customer Management | Partial | Customer directory, detail, spending summary and status |
-| M04 Sales Management | Completed | Existing sales workflow |
-| M05 Order Management | Completed | Existing order workflow |
-| M06 Business Intelligence | Completed | BI workflow |
-| M07 Seasonal Demand Calendar | Completed | Weekday, heatmap, monthly, and period-comparison views |
-| M08 Product Lifecycle Intelligence | Completed | Lifecycle workflow |
-| M09 Inventory Control | Completed | Inventory workflow |
-| M10 Stock Movement Tracking | Completed | Movement workflow |
-| M11 Purchase Planning Simulator | Completed | Purchase-planning workflow |
-| M12 Demand Forecasting | Partial | Multi-horizon forecasting; remaining target scope |
-| M13 Price & Revenue Intelligence | Placeholder | Not implemented |
-| M14 Predictive Planner | Partial | Planner workflow; remaining target scope |
-| M15 Anomaly Detection | Placeholder | Not implemented |
-| M16 Return Intelligence | Placeholder | Not implemented |
-| M17 Billing & Finance | Placeholder | Not implemented |
-| M18 Shipping & Delivery | Placeholder | Not implemented |
+| Module | Status | Backend Routes | Frontend View |
+| :--- | :--- | :--- | :--- |
+| **M01 Product Management** | Implemented | `/api/v1/products*`, `/api/v1/categories*` | `M01Page.tsx` |
+| **M02 Supplier Management** | Implemented | `/api/v1/suppliers*` | `M02Page.tsx` |
+| **M03 Customer Management** | Implemented (baseline) | `/api/v1/customers*` | `M03Page.tsx` |
+| **M04 Sales Management** | Implemented | `/api/v1/sales*` | `M04Page.tsx` |
+| **M05 Order Management** | Implemented | `/api/v1/orders*` | `M05Page.tsx` |
+| **M06 Business Intelligence** | Implemented | `/api/v1/analytics/*` | `BusinessIntelligenceView.tsx` |
+| **M08 Product Lifecycle** | Implemented | `/api/v1/lifecycle/*`, `/api/v1/settings/lifecycle` | `ProductLifecycleView.tsx` |
+| **M12 Demand Forecasting** | Implemented | `/api/v1/forecast/*` | `M12Page.tsx` |
+| **M14 Predictive Planner** | Implemented (prototype) | `/api/v1/inventory/recommend` | `M14Page.tsx` |
+| **M09 / SYS-02** | Backend Foundation | Internal services (`inventory_foundation.py`, `audit_service.py`) | Hidden until UI routes exist |
+| **M07, M10, M11, M13, M15–M18** | Planned | — | Hidden from navigation |
 
-The exact registry classifications are in `frontend/src/utils/modules.ts`. “Completed” is the module registry status and does not imply every target feature or live-database acceptance scenario is complete.
-
-## Consolidated Navigation
-
-The dashboard presents five expandable groups and eleven workflow tabs. M02 is intentionally shared between **Catalog & Suppliers** and **Procurement & Planning**.
-
-| Group | Workflow tabs |
-| :--- | :--- |
-| Retail Foundation | Catalog & Suppliers (M01, M02); Sales & Orders (M03, M04, M05) |
-| Business Intelligence | Business Insights (M06, M13); Seasonality & Lifecycle (M07, M08) |
-| Inventory & Procurement | Inventory & Movements (M09, M10); Procurement & Planning (M02, M11) |
-| AI & Predictive Intelligence | Forecasting & Planning (M12, M14); Anomaly Detection (M15) |
-| Business Operations | Returns (M16); Finance (M17); Shipping & Delivery (M18) |
-
-Contextual navigation supports products, suppliers, customers, sales orders, and purchase orders. Legacy module routes remain supported. See [Current Implementation & Release Status](docs/IMPLEMENTATION_STATUS_2026-12-05.md) for URL behavior and implementation boundaries.
+---
 
 ## Testing & Verification
 
-Latest release verification after PR #12:
-- Frontend: typecheck passed, **52/52 Vitest tests passed**, production build passed.
-- Backend focused regression suite (M02/M03/M04/M05/M12/M14): **53 passed**.
-- FastAPI OpenAPI inspection: **83 paths**, including customer and supplier route groups.
-- Environment limitation: one setup-wizard test requires MySQL at `localhost:3306`; it failed because MySQL was unavailable. Browser automation could not attach to Chrome, so manual browser verification remains outstanding.
-
-For repeatable local checks:
-
 ```powershell
-# Backend (from backend\\)
-.\\.venv\\Scripts\\python.exe -m pytest tests/test_m02_suppliers.py tests/test_customer_schemas.py tests/test_m03_guest_and_rules.py tests/test_m03_and_workflows.py tests/test_m04_sales.py tests/test_m05_orders.py tests/test_m12_m14_isolated.py -q
+# Backend (from backend\)
+.\.venv\Scripts\python.exe -m alembic heads
+.\.venv\Scripts\python.exe -m pytest tests/test_setup_wizard.py tests/test_m03_and_workflows.py tests/test_m02_suppliers.py tests/test_m04_sales.py tests/test_m05_orders.py tests/test_m06_analytics.py tests/test_m08_lifecycle.py -q
 
-# Frontend (from frontend\\)
+# Frontend (from frontend\)
 npm run typecheck
-npx vitest run --no-file-parallelism
+npm test
 npm run build
 ```
+
+---
 
 ## Key Documentation
 - **[Developer Integration Guide](docs/DEVELOPER_INTEGRATION_GUIDE.md)** — Onboarding, shared DB architecture, M03 integration guide, and module rules.

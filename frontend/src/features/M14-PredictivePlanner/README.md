@@ -1,7 +1,7 @@
 # M14 — Predictive Planner
 
 - **Module ID & Official Name:** `M14` — Predictive Planner
-- **Implementation Status:** `Partial` (registry status in `frontend/src/utils/modules.ts`)
+- **Implementation Status:** `Not Implemented` *(new React module view not yet implemented)*
 - **Provisional Developer Ownership:** Developer 2 (Business Intelligence & Predictive)
 
 ## Purpose
@@ -21,8 +21,6 @@ Classify SKU stockout risk (`CRITICAL`, `ELEVATED`, `SAFE`, `UNAVAILABLE`) and c
 - `Purchase Manager`: Visible
 - `Finance Staff`: Hidden
 
-## Current Implementation
-
-The existing planner implementation is registered as partial and is exposed in Forecasting & Planning. Distinguish current registry status from any unimplemented target enhancements.
-
-The registry status is the source of truth for the current UI classification. Target requirements in the Blueprint remain specifications, not evidence of implementation.
+## Known Backend / API Integration Status
+- **Partially Implemented Prototype on `main`:** Stateless `POST /api/v1/inventory/recommend` exists as a Phase 1 prototype accepting caller-supplied stock/lead-time parameters.
+- **PLANNED:** Full MySQL-backed live stock + hierarchical `supplier_products` / `suppliers` lead-time planning (`DDR-01`–`DDR-03`, `DDR-07`).

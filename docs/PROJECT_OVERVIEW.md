@@ -1,8 +1,5 @@
 # NEXORA — Project Overview
 
-> **Current implementation update (5 December 2026):** PR [#12](https://github.com/Lalith-Manohar/LLM-Project1/pull/12) is merged into `main`. The current registry classifies M01, M04–M06, M08–M12 and M14 as completed; M02 and M03 as partial; and M07, M13, M15–M18 as placeholders. The application now has five expandable navigation groups, eleven workflow tabs, and contextual navigation for five entity types. This verified implementation snapshot supersedes older module-status and frontend-planned statements below. See [Current Implementation & Release Status](IMPLEMENTATION_STATUS_2026-12-05.md).
-
-
 - **Project:** NEXORA – AI-Powered Retail Management & Intelligence System
 - **Document Version:** 2.1 — Integrated MySQL 8 & Multi-Module Prototype Alignment
 - **Last Updated:** 02 December 2026

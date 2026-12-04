@@ -1,7 +1,7 @@
 # M01 — Product Management
 
 - **Module ID & Official Name:** `M01` — Product Management
-- **Implementation Status:** `Completed` (registry status in `frontend/src/utils/modules.ts`)
+- **Implementation Status:** `Not Implemented`
 - **Provisional Developer Ownership:** Developer 1 (Retail Foundation)
 
 ## Purpose
@@ -21,8 +21,5 @@ Provide the central catalog UI for managing NEXORA SKUs, categories, `INR` unit 
 - `Purchase Manager`: Visible
 - `Finance Staff`: Visible
 
-## Current Implementation
-
-Product/catalog page and API integration are present. Product contextual navigation is available from the product workflow.
-
-The module registry status describes the current module classification; it does not mean every target feature in the Technical Blueprint is complete. Workspace visibility is frontend navigation context, not backend authentication/RBAC.
+## Known Backend / API Integration Status
+- Operational catalog and UoM CRUD endpoints are **PLANNED** (`0` live MySQL tables or `/api/v1/products` routes on `main`).

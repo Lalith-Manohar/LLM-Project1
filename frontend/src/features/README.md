@@ -1,8 +1,5 @@
 # NEXORA Frontend Features (`frontend/src/features/`)
 
-> **Current integration baseline — 5 December 2026:** The module folders and pages are already present. Module registry status is M01, M04–M06, M08–M12, M14 `completed`; M02 and M03 `partial`; M07, M13, M15–M18 `placeholder`. Consult `src/utils/modules.ts` for exact status and `docs/IMPLEMENTATION_STATUS_2026-12-05.md` for the release matrix. The module READMEs are being synchronized with this baseline.
-
-
 This directory holds the **18 core business modules (`M01`–`M18`)** of NEXORA. Supporting system capabilities (`SYS-01`–`SYS-04`) are tracked separately and are **not** core feature modules.
 
 ---

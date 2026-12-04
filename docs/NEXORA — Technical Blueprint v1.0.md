@@ -1,7 +1,4 @@
 # NEXORA
-
-> **Implementation reality addendum — 5 December 2026:** The Blueprint remains the approved target architecture and business-rule specification. Its historical implementation-baseline statements are superseded by [Current Implementation & Release Status](IMPLEMENTATION_STATUS_2026-12-05.md): PR #12 merged M02/M03 integration and the consolidated/contextual navigation layer into `main`. The module registry, not this target-specification prose, is authoritative for current UI status. Do not interpret target workflows as implemented solely because they are specified here.
-
 ## Technical Project Blueprint & Master Architecture Specification
 
 - **Project:** NEXORA – AI-Powered Retail Management & Intelligence System
