@@ -4,6 +4,20 @@ This document maintains a strict chronological development record for NEXORA. Ev
 
 ---
 
+### [2026-12-05] — PR #12: M02/M03 Integration, Consolidated Navigation & Contextual Navigation
+
+- **Release:** PR [#12](https://github.com/Lalith-Manohar/LLM-Project1/pull/12), merged to `main` at `bc0f9f8809b0dd63fd60782635f46009a827f8d0`; feature commit `248cda0c02e8ad2898dc5c7842c8766cf42b05a1`.
+- **M02 Supplier Management:** Integrated supplier management updates, explicit clearing of optional supplier fields while preserving omitted fields, known supplier error mapping, and workspace-change reload behavior.
+- **M03 Customer Management:** Integrated customer directory/detail/form workflows, optional-field clearing, currency-separated spending summaries, status updates, Tier 2 audit events, and idempotent Walk-In Guest initialization during setup.
+- **Consolidated Navigation:** Added five expandable navigation groups with eleven workflow tabs. M02 is shared between Catalog & Suppliers and Procurement & Planning; legacy module routes remain supported.
+- **Contextual Navigation:** Added product, supplier, customer, sales-order, and purchase-order context navigation. URL state carries the entity type/ID and validated return path. Related menus do not fetch detail data until the user explicitly requests it. Placeholder destinations do not fabricate previews.
+- **Verification:** Frontend typecheck passed; Vitest 52/52 passed across 13 files; production build passed; focused backend M02/M03/M04/M05/M12/M14 regression suite 53 passed; OpenAPI inspection reported 83 paths and verified customer/supplier route groups.
+- **Known verification limitations:** One setup-wizard test could not connect to MySQL at `localhost:3306` (5 passed, 1 environment failure). Automated browser smoke testing could not attach to Chrome; manual browser inspection was not claimed.
+- **Files:** 35 files in PR #12 (9 backend, 26 frontend). No synthetic/demo inventory data was added. The PIT SKU price history artifact was verified unchanged during release.
+- **Next planned work (not completed by this release):** Read-only demo-data investigation and scenario design, followed by separately approved synthetic/demo data work; frontend visual makeover.
+
+---
+
 ### [2026-11-21] — Task 28: Complete Postman API Demonstration Suite (Forecasting, Error Handling & Inventory Purchase Recommendations)
 
 - **Phase & Task:** Task 28 — Complete Postman API Demonstration Suite (Forecasting, Error Handling & Inventory Purchase Recommendations) (`uni_api_experimental` branch).

@@ -1,5 +1,8 @@
 # FEATURES_STATUS.md — NEXORA Features Status & Detailed Feature Registry
 
+> **Release status synchronization — 5 December 2026:** PR #12 is merged into `main`. The live module registry now reports M01, M04–M06, M08–M12 and M14 as `completed`; M02 and M03 as `partial`; and M07, M13, M15–M18 as `placeholder`. Consolidated navigation and contextual navigation are implemented. The current source-aligned module matrix and release test evidence are in [Current Implementation & Release Status](IMPLEMENTATION_STATUS_2026-12-05.md). Older baseline commit hashes and aggregate feature totals in this historical registry have not been recalculated by this update; use the live registry and per-feature evidence before quoting aggregate totals.
+
+
 - **Version:** 2.3 (Technical Blueprint v2.2 DDR Alignment)
 - **Updated:** 25 November 2026
 - **Architecture Reference:** [docs/NEXORA — Technical Blueprint v1.0.md](NEXORA%20%E2%80%94%20Technical%20Blueprint%20v1.0.md) (Technical Blueprint v2.2)

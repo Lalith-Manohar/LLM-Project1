@@ -1,7 +1,7 @@
 # M13 — Price & Revenue Intelligence
 
 - **Module ID & Official Name:** `M13` — Price & Revenue Intelligence
-- **Implementation Status:** `Not Implemented`
+- **Implementation Status:** `Placeholder` (registry status in `frontend/src/utils/modules.ts`)
 - **Provisional Developer Ownership:** Developer 2 (Business Intelligence & Predictive)
 
 ## Purpose
@@ -20,5 +20,8 @@ Provide read-only observational analytics on unit price distributions, price-vs-
 - `Finance Staff`: Visible
 - `Inventory Staff`: Hidden
 
-## Known Backend / API Integration Status
-- Dedicated price and revenue intelligence endpoints are **PLANNED** (not yet implemented on `main`).
+## Current Implementation
+
+M13 remains a placeholder in the current registry. It is listed in Business Insights but no completed M13 UI/API implementation is claimed.
+
+The registry status is the source of truth for the current UI classification. Target requirements in the Blueprint remain specifications, not evidence of implementation.

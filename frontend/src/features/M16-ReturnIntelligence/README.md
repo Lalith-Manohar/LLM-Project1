@@ -1,7 +1,7 @@
 # M16 — Return Intelligence
 
 - **Module ID & Official Name:** `M16` — Return Intelligence
-- **Implementation Status:** `Not Implemented`
+- **Implementation Status:** `Placeholder` (registry status in `frontend/src/utils/modules.ts`)
 - **Provisional Developer Ownership:** Developer 4 (Business Operations)
 
 ## Purpose
@@ -22,5 +22,8 @@ Manage customer return intake, disposition (`excess_stock` vs. `defective`/`dama
 - `Finance Staff`: Visible
 - `Purchase Manager`: Hidden
 
-## Known Backend / API Integration Status
-- Return intake, approval, and disposition endpoints are **PLANNED** (not yet implemented on `main`).
+## Current Implementation
+
+M16 remains a placeholder in the current registry and is exposed in Business Operations > Returns; no implemented returns workflow is claimed.
+
+The registry status is the source of truth for the current UI classification. Target requirements in the Blueprint remain specifications, not evidence of implementation.
