@@ -385,8 +385,7 @@ def run_migrations() -> MigrateDatabaseResponse:
     message = verify.message
     if verify.verified:
         baseline = ensure_uci_baseline_initialized()
-        with session_scope() as session:
-            ensure_guest_customer_initialized(session)
+        ensure_guest_customer_initialized()
         if baseline["status"] == "seeded":
             message = (
                 "Alembic migrations applied and verified; "

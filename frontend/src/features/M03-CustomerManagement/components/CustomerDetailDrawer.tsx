@@ -61,9 +61,12 @@ export function CustomerDetailDrawer({
           </div>
 
           <div>
-            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Spending Summary (Currency-Separated)
+            <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Financial Activity (Currency-Separated)
             </h4>
+            <p className="mb-2 text-[11px] text-slate-500">
+              Completed Sales (realized transactions) and Billed Invoices (net of credit notes) are separate views and must not be added together.
+            </p>
             {!customer.spending_summary || customer.spending_summary.length === 0 ? (
               <p className="rounded border p-3 text-xs text-slate-500">
                 No completed sales or invoices recorded yet.
@@ -78,9 +81,15 @@ export function CustomerDetailDrawer({
                       <span className="font-mono">{s.currency_code} {s.total_sales_amount}</span>
                     </div>
                     <div className="flex justify-between text-slate-600">
-                      <span>Invoices ({s.invoice_count})</span>
+                      <span>Billed Invoices ({s.invoice_count})</span>
                       <span className="font-mono">{s.currency_code} {s.total_invoiced_amount}</span>
                     </div>
+                    {s.net_invoiced_amount !== undefined && (
+                      <div className="flex justify-between text-slate-700 font-medium">
+                        <span>Net Invoiced (after credit notes)</span>
+                        <span className="font-mono">{s.currency_code} {s.net_invoiced_amount}</span>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

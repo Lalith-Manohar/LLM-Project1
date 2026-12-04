@@ -4,6 +4,8 @@ export interface CurrencySpendSummary {
   total_sales_amount: string | number
   invoice_count: number
   total_invoiced_amount: string | number
+  total_credited_amount?: string | number
+  net_invoiced_amount?: string | number
 }
 
 export interface Customer {

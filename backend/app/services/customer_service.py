@@ -1,17 +1,22 @@
 """M03 Customer Management service (manual customer intake, search, soft status)."""
 
 from decimal import Decimal
+import logging
 from typing import Any, List, Optional, Tuple
 import uuid
 
 from sqlalchemy import func, or_, select, text
+from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 
+from app.db.session import get_engine, session_scope
 from app.models.customer import Customer
-from app.models.finance import Invoice
+from app.models.finance import CreditNote, Invoice
 from app.models.transaction import Transaction
 from app.schemas.customer import CurrencySpendSummary, CustomerCreate, CustomerUpdate
 from app.services.audit_service import AuditEventPayload, audit_service
+
+logger = logging.getLogger(__name__)
 
 WALK_IN_GUEST_REF = "NEXORA_WALK_IN_GUEST"
 
@@ -80,44 +85,117 @@ def _emit_tier2(
     )
 
 
-def ensure_guest_customer_initialized(session: Session) -> Customer:
-    """Idempotently ensure the canonical Walk-In Guest customer exists."""
-    dialect = session.bind.dialect.name if session.bind is not None else ""
+def _lookup_or_insert_guest(session: Session) -> Customer:
+    existing = (
+        session.execute(
+            select(Customer)
+            .where(Customer.uci_customer_ref == WALK_IN_GUEST_REF)
+            .order_by(Customer.id.asc())
+        )
+        .scalars()
+        .first()
+    )
+    if existing is not None:
+        return existing
+
+    guest = Customer(
+        uci_customer_ref=WALK_IN_GUEST_REF,
+        customer_name="Walk-In Guest",
+        billing_address="Store Counter / Walk-In",
+        city="Bengaluru",
+        state="Karnataka",
+        postal_code="000000",
+        country="India",
+        is_active=True,
+        action_source="SYSTEM",
+    )
+    session.add(guest)
+    session.flush()
+    return guest
+
+
+def ensure_guest_customer_initialized(session: Optional[Session] = None) -> Customer:
+    """Idempotently ensure the canonical Walk-In Guest customer exists (commit before lock release)."""
+    if session is None:
+        engine = get_engine()
+        dialect = engine.dialect.name
+    else:
+        bind = session.get_bind() if session.bind is not None else None
+        if isinstance(bind, Connection):
+            if bind.dialect.name == "mysql":
+                raise RuntimeError(
+                    "ensure_guest_customer_initialized() requires an Engine-bound Session or session=None on MySQL."
+                )
+            engine = bind.engine
+        else:
+            engine = bind
+        dialect = engine.dialect.name if engine is not None else ""
+        if dialect == "mysql" and session.in_transaction():
+            raise RuntimeError(
+                "ensure_guest_customer_initialized() requires session=None or no active caller transaction on MySQL."
+            )
+
+    lock_conn: Optional[Connection] = None
     lock_acquired = False
-    if dialect == "mysql":
-        locked = session.execute(text("SELECT GET_LOCK('nexora_walk_in_guest_seed', 10)")).scalar()
-        lock_acquired = bool(locked)
+
+    if dialect == "mysql" and engine is not None:
+        lock_conn = engine.connect()
+        try:
+            locked = lock_conn.execute(
+                text("SELECT GET_LOCK('nexora_walk_in_guest_seed', 10)")
+            ).scalar()
+            if locked == 0:
+                raise CustomerConflictError("Timed out waiting for Walk-In Guest initialization lock.")
+            if locked != 1:
+                raise RuntimeError("Failed to acquire Walk-In Guest initialization lock.")
+            lock_acquired = True
+        except Exception:
+            try:
+                lock_conn.close()
+            except Exception:
+                logger.exception("Failed to close MySQL advisory-lock connection after GET_LOCK failure.")
+            raise
 
     try:
-        existing = (
-            session.execute(
-                select(Customer)
-                .where(Customer.uci_customer_ref == WALK_IN_GUEST_REF)
-                .order_by(Customer.id.asc())
-            )
-            .scalars()
-            .first()
-        )
-        if existing is not None:
-            return existing
+        if session is None:
+            with session_scope() as own_session:
+                return _lookup_or_insert_guest(own_session)
 
-        guest = Customer(
-            uci_customer_ref=WALK_IN_GUEST_REF,
-            customer_name="Walk-In Guest",
-            billing_address="Store Counter / Walk-In",
-            city="Bengaluru",
-            state="Karnataka",
-            postal_code="000000",
-            country="India",
-            is_active=True,
-            action_source="SYSTEM",
-        )
-        session.add(guest)
-        session.flush()
-        return guest
+        if not session.in_transaction():
+            try:
+                guest = _lookup_or_insert_guest(session)
+                session.commit()
+                return guest
+            except Exception:
+                session.rollback()
+                raise
+
+        return _lookup_or_insert_guest(session)
     finally:
-        if lock_acquired:
-            session.execute(text("SELECT RELEASE_LOCK('nexora_walk_in_guest_seed')"))
+        if lock_conn is not None:
+            if lock_acquired:
+                try:
+                    released = lock_conn.execute(
+                        text("SELECT RELEASE_LOCK('nexora_walk_in_guest_seed')")
+                    ).scalar()
+                    if released != 1:
+                        logger.warning(
+                            "Unexpected RELEASE_LOCK result (%r); invalidating MySQL connection.",
+                            released,
+                        )
+                        lock_conn.invalidate()
+                except Exception:
+                    logger.exception(
+                        "Failed to release Walk-In Guest advisory lock; invalidating MySQL connection."
+                    )
+                    try:
+                        lock_conn.invalidate()
+                    except Exception:
+                        logger.exception("Failed to invalidate MySQL advisory-lock connection.")
+            try:
+                lock_conn.close()
+            except Exception:
+                logger.exception("Failed to close MySQL advisory-lock connection.")
 
 
 def list_customers(
@@ -184,8 +262,22 @@ def get_customer(session: Session, customer_id: int) -> Customer:
 
 
 def get_customer_spending_summary(session: Session, customer_id: int) -> List[CurrencySpendSummary]:
-    """Return currency-separated realized sales and invoice totals for a customer."""
+    """Return currency-separated realized sales and invoice totals (net of credit notes)."""
     summaries: dict[str, dict[str, Any]] = {}
+
+    def _ensure_entry(code: str) -> dict[str, Any]:
+        return summaries.setdefault(
+            code,
+            {
+                "currency_code": code,
+                "sales_count": 0,
+                "total_sales_amount": Decimal("0.00"),
+                "invoice_count": 0,
+                "total_invoiced_amount": Decimal("0.00"),
+                "total_credited_amount": Decimal("0.00"),
+                "net_invoiced_amount": Decimal("0.00"),
+            },
+        )
 
     sales_rows = session.execute(
         select(
@@ -200,16 +292,7 @@ def get_customer_spending_summary(session: Session, customer_id: int) -> List[Cu
         .group_by(Transaction.currency_code)
     ).all()
     for currency_code, sales_count, total_sales in sales_rows:
-        entry = summaries.setdefault(
-            currency_code,
-            {
-                "currency_code": currency_code,
-                "sales_count": 0,
-                "total_sales_amount": Decimal("0.00"),
-                "invoice_count": 0,
-                "total_invoiced_amount": Decimal("0.00"),
-            },
-        )
+        entry = _ensure_entry(currency_code)
         entry["sales_count"] = int(sales_count or 0)
         entry["total_sales_amount"] = Decimal(str(total_sales or "0.00"))
 
@@ -223,18 +306,28 @@ def get_customer_spending_summary(session: Session, customer_id: int) -> List[Cu
         .group_by(Invoice.currency_code)
     ).all()
     for currency_code, invoice_count, total_invoiced in invoice_rows:
-        entry = summaries.setdefault(
-            currency_code,
-            {
-                "currency_code": currency_code,
-                "sales_count": 0,
-                "total_sales_amount": Decimal("0.00"),
-                "invoice_count": 0,
-                "total_invoiced_amount": Decimal("0.00"),
-            },
-        )
+        entry = _ensure_entry(currency_code)
         entry["invoice_count"] = int(invoice_count or 0)
         entry["total_invoiced_amount"] = Decimal(str(total_invoiced or "0.00"))
+
+    credit_rows = session.execute(
+        select(
+            Invoice.currency_code,
+            func.coalesce(func.sum(CreditNote.amount), Decimal("0.00")),
+        )
+        .join(Invoice, CreditNote.invoice_id == Invoice.id)
+        .where(Invoice.customer_id == customer_id)
+        .group_by(Invoice.currency_code)
+    ).all()
+    for currency_code, total_credited in credit_rows:
+        entry = _ensure_entry(currency_code)
+        entry["total_credited_amount"] = Decimal(str(total_credited or "0.00"))
+
+    for entry in summaries.values():
+        # Over-credit policy remains subject to M17 accounting rules; preserve actual net Decimal.
+        entry["net_invoiced_amount"] = (
+            entry["total_invoiced_amount"] - entry["total_credited_amount"]
+        )
 
     return [CurrencySpendSummary(**summaries[code]) for code in sorted(summaries)]
 

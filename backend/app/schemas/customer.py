@@ -143,6 +143,8 @@ class CurrencySpendSummary(BaseModel):
     total_sales_amount: Decimal = Field(default=Decimal("0.00"))
     invoice_count: int = Field(default=0, ge=0)
     total_invoiced_amount: Decimal = Field(default=Decimal("0.00"))
+    total_credited_amount: Decimal = Field(default=Decimal("0.00"))
+    net_invoiced_amount: Decimal = Field(default=Decimal("0.00"))
 
 
 class CustomerResponse(BaseModel):
