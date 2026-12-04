@@ -1,0 +1,98 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { WorkspaceId } from '@/types/workspace'
+import {
+  evaluatePlannerSku,
+  fetchPlannerRecommendations,
+  formatPlannerApiError,
+} from '../services/plannerApi'
+import type {
+  PlannerRecommendationsResponse,
+  PlannerSkuEvaluation,
+  RiskStatus,
+} from '../types'
+
+export function usePredictivePlanner(workspace: WorkspaceId) {
+  const [horizonDays, setHorizonDays] = useState<number>(30)
+  const [riskFilter, setRiskFilter] = useState<RiskStatus | ''>('')
+  const [searchQuery, setSearchQuery] = useState<string>('')
+  const [page, setPage] = useState<number>(1)
+
+  const [data, setData] = useState<PlannerRecommendationsResponse | null>(null)
+  const [loading, setLoading] = useState<boolean>(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const [selectedEvaluation, setSelectedEvaluation] = useState<PlannerSkuEvaluation | null>(null)
+  const [evaluatingSku, setEvaluatingSku] = useState<boolean>(false)
+
+  const loadRecommendations = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await fetchPlannerRecommendations(
+        {
+          horizon_days: horizonDays,
+          risk_status: riskFilter,
+          search: searchQuery,
+          page,
+          page_size: 25,
+        },
+        workspace
+      )
+      setData(res)
+    } catch (err) {
+      setError(formatPlannerApiError(err))
+    } finally {
+      setLoading(false)
+    }
+  }, [horizonDays, page, riskFilter, searchQuery, workspace])
+
+  useEffect(() => {
+    void loadRecommendations()
+  }, [loadRecommendations])
+
+  const inspectSku = useCallback(
+    async (productId: number) => {
+      setEvaluatingSku(true)
+      try {
+        const res = await evaluatePlannerSku(
+          { product_id: productId, horizon_days: horizonDays },
+          workspace
+        )
+        setSelectedEvaluation(res.evaluation)
+      } catch (err) {
+        setError(formatPlannerApiError(err))
+      } finally {
+        setEvaluatingSku(false)
+      }
+    },
+    [horizonDays, workspace]
+  )
+
+  return {
+    horizonDays,
+    setHorizonDays: (h: number) => {
+      setHorizonDays(h)
+      setPage(1)
+    },
+    riskFilter,
+    setRiskFilter: (r: RiskStatus | '') => {
+      setRiskFilter(r)
+      setPage(1)
+    },
+    searchQuery,
+    setSearchQuery: (q: string) => {
+      setSearchQuery(q)
+      setPage(1)
+    },
+    page,
+    setPage,
+    data,
+    loading,
+    error,
+    reload: loadRecommendations,
+    selectedEvaluation,
+    setSelectedEvaluation,
+    evaluatingSku,
+    inspectSku,
+  }
+}
