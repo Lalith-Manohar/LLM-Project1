@@ -1,5 +1,8 @@
 import type {
+  ConsolidatedTabDefinition,
+  ConsolidatedTabId,
   CoreModuleDefinition,
+  CoreModuleId,
   ModuleStatus,
   NavItemId,
   SupportingCapabilityDefinition,
@@ -237,4 +240,109 @@ export function getNavItemDetails(itemId: NavItemId) {
   if (core) return { kind: 'core' as const, item: core }
   const sys = SUPPORTING_CAPABILITIES.find((s) => s.id === itemId)
   return sys ? { kind: 'supporting' as const, item: sys } : { kind: 'core' as const, item: CORE_MODULES[0] }
+}
+
+/** Exact 11 consolidated navigation tabs across the 5 NEXORA groups. */
+export const CONSOLIDATED_TABS: ConsolidatedTabDefinition[] = [
+  {
+    id: 'catalog-suppliers',
+    name: 'Catalog & Suppliers',
+    group: 'Group 1 — Retail Foundation',
+    description: 'Product catalog, INR pricing, UoM conversions, and supplier directory.',
+    moduleIds: ['M01', 'M02'],
+  },
+  {
+    id: 'sales-orders',
+    name: 'Sales & Orders',
+    group: 'Group 1 — Retail Foundation',
+    description: 'Customer directory, realized sales streams, and customer order lifecycle.',
+    moduleIds: ['M03', 'M04', 'M05'],
+  },
+  {
+    id: 'business-insights',
+    name: 'Business Insights',
+    group: 'Group 2 — Business Intelligence',
+    description: 'Sales analytics, country splits, SKU rankings, and price/revenue insights.',
+    moduleIds: ['M06', 'M13'],
+  },
+  {
+    id: 'seasonality-lifecycle',
+    name: 'Seasonality & Lifecycle',
+    group: 'Group 2 — Business Intelligence',
+    description: 'Seasonal demand calendars and product lifecycle stage intelligence.',
+    moduleIds: ['M07', 'M08'],
+  },
+  {
+    id: 'inventory-movements',
+    name: 'Inventory & Movements',
+    group: 'Group 3 — Inventory & Procurement',
+    description: 'Live 5-metric inventory control and immutable stock movement ledger.',
+    moduleIds: ['M09', 'M10'],
+  },
+  {
+    id: 'procurement-planning',
+    name: 'Procurement & Planning',
+    group: 'Group 3 — Inventory & Procurement',
+    description: 'Supplier terms, lead-time mappings, replenishment simulator, and POs.',
+    moduleIds: ['M02', 'M11'],
+  },
+  {
+    id: 'forecasting-planning',
+    name: 'Forecasting & Planning',
+    group: 'Group 4 — AI & Predictive Intelligence',
+    description: 'Multi-horizon ML demand forecasting and predictive replenishment risk.',
+    moduleIds: ['M12', 'M14'],
+  },
+  {
+    id: 'anomaly-detection',
+    name: 'Anomaly Detection',
+    group: 'Group 4 — AI & Predictive Intelligence',
+    description: 'Statistical and deterministic anomaly detection across retail operations.',
+    moduleIds: ['M15'],
+  },
+  {
+    id: 'returns',
+    name: 'Returns',
+    group: 'Group 5 — Business Operations',
+    description: 'Customer return intake, disposition tracking, and over-return capping.',
+    moduleIds: ['M16'],
+  },
+  {
+    id: 'finance',
+    name: 'Finance',
+    group: 'Group 5 — Business Operations',
+    description: 'Immutable INR invoices, manual payments, credit notes, and refunds.',
+    moduleIds: ['M17'],
+  },
+  {
+    id: 'shipping-delivery',
+    name: 'Shipping & Delivery',
+    group: 'Group 5 — Business Operations',
+    description: 'Warehouse pick lists, split shipments, packing slips, and routing labels.',
+    moduleIds: ['M18'],
+  },
+]
+
+export function getConsolidatedTabById(tabId: string | undefined): ConsolidatedTabDefinition | undefined {
+  if (!tabId) return undefined
+  return CONSOLIDATED_TABS.find((tab) => tab.id === tabId)
+}
+
+export function getTabModulesForWorkspace(
+  tabId: ConsolidatedTabId,
+  workspace: WorkspaceId
+): CoreModuleDefinition[] {
+  const tab = getConsolidatedTabById(tabId)
+  if (!tab) return []
+  return tab.moduleIds
+    .map((id) => CORE_MODULES.find((m) => m.id === id))
+    .filter((mod): mod is CoreModuleDefinition => mod !== undefined && mod.visibleIn.includes(workspace))
+}
+
+export function getVisibleConsolidatedTabs(workspace: WorkspaceId): ConsolidatedTabDefinition[] {
+  return CONSOLIDATED_TABS.filter((tab) => getTabModulesForWorkspace(tab.id, workspace).length > 0)
+}
+
+export function getDefaultTabForModule(moduleId: CoreModuleId): ConsolidatedTabId | undefined {
+  return CONSOLIDATED_TABS.find((tab) => tab.moduleIds.includes(moduleId))?.id
 }

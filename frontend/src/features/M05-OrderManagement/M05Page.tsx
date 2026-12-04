@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { RelatedModulesMenu } from '@/components/shared/RelatedModulesMenu'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { formatM05ApiError, m05Api } from './services/m05Api'
 import type { Order } from './types'
@@ -181,7 +182,10 @@ export function M05Page() {
 
       {selected && (
         <div className="rounded-lg border bg-white p-4 space-y-2 text-sm">
-          <h3 className="font-semibold text-slate-900">Order {selected.order_number} — Items & Fulfillments</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold text-slate-900">Order {selected.order_number} — Items & Fulfillments</h3>
+            <RelatedModulesMenu entityType="order" entityId={selected.id} />
+          </div>
           <div className="text-xs text-slate-600">
             Items: {selected.items.length} | Fulfillments: {selected.fulfillments.length}
           </div>

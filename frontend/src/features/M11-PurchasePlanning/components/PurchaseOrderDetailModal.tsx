@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Input, Modal, StatusBadge } from '@/components/shared'
+import { RelatedModulesMenu } from '@/components/shared/RelatedModulesMenu'
 import type { WorkspaceId } from '@/types/workspace'
 import {
   approvePurchaseOrder,
@@ -227,7 +228,10 @@ export function PurchaseOrderDetailModal({
               )}
             </div>
           </div>
-          <StatusBadge variant={badge.variant}>{badge.label}</StatusBadge>
+          <div className="flex items-center gap-2">
+            <RelatedModulesMenu entityType="purchase_order" entityId={po.id} />
+            <StatusBadge variant={badge.variant}>{badge.label}</StatusBadge>
+          </div>
         </div>
 
         {actionError && (

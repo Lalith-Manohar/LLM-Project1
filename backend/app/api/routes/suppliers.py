@@ -71,8 +71,11 @@ def create_supplier(
     db: Session = Depends(get_db),
 ):
     ws = normalize_workspace_header(x_nexora_workspace)
-    with db.begin():
-        return supplier_service.create_supplier(db, payload, workspace=ws)
+    try:
+        with db.begin():
+            return supplier_service.create_supplier(db, payload, workspace=ws)
+    except (SupplierNotFoundError, SupplierConflictError) as exc:
+        raise _handle_err(exc) from exc
 
 
 @router.put("/{supplier_id}", response_model=SupplierResponse)

@@ -252,3 +252,60 @@ def test_m02_supplier_crud_rollover_preferred_and_ddr01_lead_time():
             assert len(s.execute(select(AuditOutbox)).scalars().all()) >= 5
     finally:
         app.dependency_overrides.clear()
+
+
+def test_m02_clear_optional_fields_and_create_conflict_mapping(monkeypatch):
+    from app.services import supplier_service
+
+    SessionLocal = _sqlite_m02_session_factory()
+    client = _client_with_db(SessionLocal)
+    try:
+        created = client.post(
+            "/api/v1/suppliers",
+            json={
+                "supplier_name": "Gamma Supply",
+                "contact_person": "Ravi",
+                "email": "ravi@gamma.test",
+                "phone": "98765",
+                "address": "10 Market Rd",
+                "lead_time_days": 12,
+            },
+            headers={"X-NEXORA-Workspace": "purchase_manager"},
+        )
+        assert created.status_code == 201
+        sid = created.json()["id"]
+
+        # Clear optional fields explicitly while omitting address & supplier_name
+        updated = client.put(
+            f"/api/v1/suppliers/{sid}",
+            json={
+                "contact_person": None,
+                "email": None,
+                "phone": None,
+                "lead_time_days": None,
+            },
+            headers={"X-NEXORA-Workspace": "purchase_manager"},
+        )
+        assert updated.status_code == 200
+        body = updated.json()
+        assert body["supplier_name"] == "Gamma Supply"
+        assert body["address"] == "10 Market Rd"
+        assert body["contact_person"] is None
+        assert body["email"] is None
+        assert body["phone"] is None
+        assert body["lead_time_days"] is None
+
+        # M02-B: SupplierConflictError on create maps to HTTP 409
+        def _raise_conflict(*_args, **_kwargs):
+            raise supplier_service.SupplierConflictError("Duplicate supplier")
+
+        monkeypatch.setattr(supplier_service, "create_supplier", _raise_conflict)
+        conflict_res = client.post(
+            "/api/v1/suppliers",
+            json={"supplier_name": "Gamma Supply"},
+            headers={"X-NEXORA-Workspace": "purchase_manager"},
+        )
+        assert conflict_res.status_code == 409
+        assert "Duplicate supplier" in conflict_res.json()["detail"]
+    finally:
+        app.dependency_overrides.clear()

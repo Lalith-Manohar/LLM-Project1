@@ -26,13 +26,33 @@ function wsHeaders(workspace: WorkspaceId) {
   return { 'X-NEXORA-Workspace': workspace }
 }
 
+export interface ListCustomersParams {
+  search?: string
+  country?: string
+  is_active?: boolean
+  sort_by?: string
+  sort_dir?: 'asc' | 'desc'
+  page?: number
+  page_size?: number
+}
+
 export const m03Api = {
-  listCustomers(params: { search?: string; is_active?: boolean }, workspace: WorkspaceId) {
+  listCustomers(params: ListCustomersParams, workspace: WorkspaceId) {
     const qs = new URLSearchParams()
     if (params.search) qs.set('search', params.search)
+    if (params.country) qs.set('country', params.country)
     if (params.is_active !== undefined) qs.set('is_active', String(params.is_active))
+    if (params.sort_by) qs.set('sort_by', params.sort_by)
+    if (params.sort_dir) qs.set('sort_dir', params.sort_dir)
+    if (params.page !== undefined) qs.set('page', String(params.page))
+    if (params.page_size !== undefined) qs.set('page_size', String(params.page_size))
     const q = qs.toString()
     return apiClient.get<PaginatedCustomerResponse>(`/api/v1/customers${q ? `?${q}` : ''}`, {
+      headers: wsHeaders(workspace),
+    })
+  },
+  getCustomer(id: number, workspace: WorkspaceId) {
+    return apiClient.get<Customer>(`/api/v1/customers/${id}`, {
       headers: wsHeaders(workspace),
     })
   },

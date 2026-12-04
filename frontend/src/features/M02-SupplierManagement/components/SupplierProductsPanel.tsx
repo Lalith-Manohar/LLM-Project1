@@ -34,7 +34,7 @@ export function SupplierProductsPanel({ supplier, workspace }: Props) {
 
   useEffect(() => {
     void load()
-  }, [supplier.id, includeInactive])
+  }, [supplier.id, includeInactive, workspace])
 
   const handleAddMapping = async (e: React.FormEvent) => {
     e.preventDefault()

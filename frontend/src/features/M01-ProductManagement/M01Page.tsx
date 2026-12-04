@@ -13,6 +13,7 @@ import {
   Table,
   type TableColumn,
 } from '@/components/shared'
+import { RelatedModulesMenu } from '@/components/shared/RelatedModulesMenu'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { CategorySection } from './components/CategorySection'
 import { ProductFormModal } from './components/ProductFormModal'
@@ -195,6 +196,7 @@ export function M01Page() {
           <Button variant="outline" size="sm" onClick={() => setUomProduct(p)}>
             View / UoM
           </Button>
+          <RelatedModulesMenu entityType="product" entityId={p.id} />
           {canManage && (
             <>
               <Button
