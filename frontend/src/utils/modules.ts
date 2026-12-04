@@ -105,7 +105,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 3 — Inventory & Procurement',
     description: 'Five separate stock metrics (Physical, Reserved, Available, Incoming, Projected) and adjustments.',
     visibleIn: ['store_manager', 'inventory_staff', 'purchase_manager'],
-    status: 'foundation',
+    status: 'completed',
   },
   {
     id: 'M10',
@@ -113,7 +113,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 3 — Inventory & Procurement',
     description: 'Read-only immutable ledger of physical inventory movements.',
     visibleIn: ['store_manager', 'inventory_staff', 'purchase_manager', 'finance_staff'],
-    status: 'placeholder',
+    status: 'completed',
   },
   {
     id: 'M11',
