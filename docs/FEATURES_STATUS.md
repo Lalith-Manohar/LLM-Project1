@@ -1,5 +1,7 @@
 # FEATURES_STATUS.md — NEXORA Features Status & Detailed Feature Registry
 
+> **Current source-aligned update — 5 December 2026:** Following PR #12 and the subsequent M07 implementation commit (`73392a5`), the live module registry reports M01, M04–M11 as `completed`; M02, M03, M12, and M14 as `partial`; and M13, M15–M18 as `placeholder`. M07 now includes the seasonal demand UI and four API operations. Five-group/eleven-tab navigation and contextual navigation are implemented. See [Current Implementation & Release Status](IMPLEMENTATION_STATUS_2026-12-05.md) for the release evidence and limitations.
+
 - **Version:** 2.3 (Technical Blueprint v2.2 DDR Alignment)
 - **Updated:** 25 November 2026
 - **Architecture Reference:** [docs/NEXORA — Technical Blueprint v1.0.md](NEXORA%20%E2%80%94%20Technical%20Blueprint%20v1.0.md) (Technical Blueprint v2.2)

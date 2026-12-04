@@ -1,5 +1,8 @@
 # NEXORA — Frontend Module Development Standards & Parallel Integration Guide
 
+> **Current frontend baseline — 5 December 2026:** PR #12 has already integrated all five navigation groups, eleven consolidated tabs, and contextual navigation. Shared navigation/routing files are no longer a blank foundation. Before changing shared code, inspect the existing implementation and tests. Current baseline and module status are recorded in [Current Implementation & Release Status](IMPLEMENTATION_STATUS_2026-12-05.md).
+
+
 - **Project:** NEXORA — AI-Powered Retail Management & Intelligence System
 - **Document Version:** 1.0
 - **Approved Frontend Baseline:** `main` (`7901fbcafe489d4a1d729f9944dd2a2156b560c2` + approved Tasks 10.5B/10.5C foundation)

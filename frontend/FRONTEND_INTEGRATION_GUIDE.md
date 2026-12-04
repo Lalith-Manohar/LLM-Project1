@@ -1,5 +1,8 @@
 # NEXORA Frontend Integration Guide
 
+> **Current integration update — 5 December 2026:** The consolidated navigation shell and contextual navigation utilities/components already exist. Inspect `src/utils/modules.ts`, `src/utils/contextualNavigation.ts`, `src/components/navigation/Sidebar.tsx`, `src/components/shared/RelatedModulesMenu.tsx`, `src/components/shared/EntityContextBanner.tsx`, and `src/pages/Dashboard/ConsolidatedTabPage.tsx` before adding navigation or context code. Do not recreate these shared components. See [current release status](../docs/IMPLEMENTATION_STATUS_2026-12-05.md).
+
+
 This guide explains how module developers build and integrate their assigned NEXORA module (`M01`–`M18`) on top of the shared frontend skeleton.
 
 ## 1. Ownership Boundary

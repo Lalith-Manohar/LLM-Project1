@@ -1,7 +1,7 @@
 # M04 — Sales Management
 
 - **Module ID & Official Name:** `M04` — Sales Management
-- **Implementation Status:** `Not Implemented`
+- **Implementation Status:** `Completed` (registry status in `frontend/src/utils/modules.ts`)
 - **Provisional Developer Ownership:** Developer 1 (Retail Foundation)
 
 ## Purpose
@@ -22,5 +22,8 @@ Display and manage realized operational sales (`transactions`) separately from h
 - `Inventory Staff`: Hidden
 - `Purchase Manager`: Hidden
 
-## Known Backend / API Integration Status
-- Operational sales/transaction endpoints are **PLANNED** (not yet implemented on `main`).
+## Current Implementation
+
+The existing sales workflow is integrated into the Sales & Orders consolidated tab. No claim is made that downstream finance/returns placeholders are implemented.
+
+The module registry status describes the current module classification; it does not mean every target feature in the Technical Blueprint is complete. Workspace visibility is frontend navigation context, not backend authentication/RBAC.
