@@ -8,6 +8,8 @@ from app.api.routes import forecast
 from app.api.routes import experimental_forecast
 from app.api.routes import inventory
 from app.api.routes import lifecycle
+from app.api.routes import m12_forecast
+from app.api.routes import m14_planner
 from app.api.routes import orders
 from app.api.routes import products
 from app.api.routes import purchase_orders
@@ -19,6 +21,8 @@ from app.api.routes import suppliers
 api_router = APIRouter()
 api_router.include_router(setup.router)
 api_router.include_router(forecast.router)
+api_router.include_router(m12_forecast.router)
+api_router.include_router(m14_planner.router)
 api_router.include_router(experimental_forecast.router)
 api_router.include_router(inventory.router)
 api_router.include_router(categories.router)
