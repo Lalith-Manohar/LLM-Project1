@@ -14,6 +14,7 @@ from app.api.routes import orders
 from app.api.routes import products
 from app.api.routes import purchase_orders
 from app.api.routes import sales
+from app.api.routes import seasonality
 from app.api.routes import setup
 from app.api.routes import simulator
 from app.api.routes import suppliers
@@ -37,3 +38,4 @@ api_router.include_router(simulator.router)
 api_router.include_router(analytics.router)
 api_router.include_router(lifecycle.intelligence_router)
 api_router.include_router(lifecycle.settings_router)
+api_router.include_router(seasonality.router)

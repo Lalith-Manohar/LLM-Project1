@@ -92,7 +92,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 2 — Business Intelligence',
     description: 'Monthly and day-of-week clean demand intensity calendars.',
     visibleIn: ['store_manager', 'inventory_staff', 'purchase_manager'],
-    status: 'placeholder',
+    status: 'completed',
   },
   {
     id: 'M08',

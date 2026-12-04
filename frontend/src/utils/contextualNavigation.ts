@@ -42,7 +42,7 @@ export const ENTITY_DESTINATIONS: Record<EntityType, ContextualDestination[]> = 
     { label: 'Demand Forecasting (M12)', tabId: 'forecasting-planning', moduleId: 'M12' },
     { label: 'Predictive Planner (M14)', tabId: 'forecasting-planning', moduleId: 'M14' },
     { label: 'Product Lifecycle (M08)', tabId: 'seasonality-lifecycle', moduleId: 'M08' },
-    { label: 'Seasonal Demand (M07 Planned)', tabId: 'seasonality-lifecycle', moduleId: 'M07' },
+    { label: 'Seasonal Demand (M07)', tabId: 'seasonality-lifecycle', moduleId: 'M07' },
   ],
   supplier: [
     { label: 'Catalog & Suppliers (M02)', tabId: 'catalog-suppliers', moduleId: 'M02' },
