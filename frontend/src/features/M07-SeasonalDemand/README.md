@@ -1,7 +1,7 @@
 # M07 — Seasonal Demand Calendar
 
 - **Module ID & Official Name:** `M07` — Seasonal Demand Calendar
-- **Implementation Status:** `Not Implemented`
+- **Implementation Status:** `Placeholder` (registry status in `frontend/src/utils/modules.ts`)
 - **Provisional Developer Ownership:** Developer 2 (Business Intelligence & Predictive)
 
 ## Purpose
@@ -20,5 +20,8 @@ Visualize monthly and day-of-week clean demand intensity calendars to highlight 
 - `Purchase Manager`: Visible
 - `Finance Staff`: Hidden
 
-## Known Backend / API Integration Status
-- Seasonal demand calendar API endpoints are **PLANNED** (not yet implemented on `main`).
+## Current Implementation
+
+M07 currently renders `ModulePlaceholder`; there is no implemented seasonal-demand contextual preview API. It is shown under Seasonality & Lifecycle, but remains a placeholder.
+
+The registry status is the source of truth for the current UI classification. Target requirements in the Blueprint remain specifications, not evidence of implementation.

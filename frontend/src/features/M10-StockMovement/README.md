@@ -1,7 +1,7 @@
 # M10 — Stock Movement Tracking
 
 - **Module ID & Official Name:** `M10` — Stock Movement Tracking
-- **Implementation Status:** `Not Implemented`
+- **Implementation Status:** `Completed` (registry status in `frontend/src/utils/modules.ts`)
 - **Provisional Developer Ownership:** Developer 3 (Inventory & Procurement)
 
 ## Purpose
@@ -20,5 +20,8 @@ Provide a read-only, immutable audit ledger of all physical inventory delta move
 - `Purchase Manager`: Visible
 - `Finance Staff`: Visible
 
-## Known Backend / API Integration Status
-- Stock movement ledger query endpoints are **PLANNED** (not yet implemented on `main`).
+## Current Implementation
+
+The existing stock-movement implementation is registered as completed and is exposed under Inventory & Movements.
+
+The registry status is the source of truth for the current UI classification. Target requirements in the Blueprint remain specifications, not evidence of implementation.

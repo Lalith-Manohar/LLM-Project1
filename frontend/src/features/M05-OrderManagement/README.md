@@ -1,7 +1,7 @@
 # M05 — Order Management
 
 - **Module ID & Official Name:** `M05` — Order Management
-- **Implementation Status:** `Not Implemented`
+- **Implementation Status:** `Completed` (registry status in `frontend/src/utils/modules.ts`)
 - **Provisional Developer Ownership:** Developer 1 (Retail Foundation)
 
 ## Purpose
@@ -22,5 +22,8 @@ Manage customer orders from draft creation through confirmation (reserving avail
 - `Finance Staff`: Visible
 - `Purchase Manager`: Hidden
 
-## Known Backend / API Integration Status
-- Operational order and fulfilment endpoints are **PLANNED** (not yet implemented on `main`).
+## Current Implementation
+
+The existing order workflow is integrated into Sales & Orders. Sales-order contextual navigation is available; Inventory & Movements remains a separate destination.
+
+The module registry status describes the current module classification; it does not mean every target feature in the Technical Blueprint is complete. Workspace visibility is frontend navigation context, not backend authentication/RBAC.

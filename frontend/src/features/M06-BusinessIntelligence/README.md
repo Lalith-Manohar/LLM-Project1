@@ -1,7 +1,7 @@
 # M06 — Business Intelligence
 
 - **Module ID & Official Name:** `M06` — Business Intelligence
-- **Implementation Status:** `Not Implemented`
+- **Implementation Status:** `Completed` (registry status in `frontend/src/utils/modules.ts`)
 - **Provisional Developer Ownership:** Developer 2 (Business Intelligence & Predictive)
 
 ## Purpose
@@ -21,6 +21,8 @@ Provide executive and operational analytics views: time-series sales trends, cou
 - `Purchase Manager`: Visible
 - `Finance Staff`: Visible
 
-## Known Backend / API Integration Status
-- Backend endpoints (`/api/v1/analytics/summary`, `/timeseries`, `/countries`, `/sku-rankings`, `/comparisons`), `AnalyticsRepositoryProtocol`, and `SqlAlchemyAnalyticsRepository` (integrated with B1 `transactions`, `transaction_items`, `products`, `categories`, `inventory`) are implemented on `main` (offline/SQLite & UCI tests passing; live MySQL `TEST_DATABASE_URL` validation pending).
-- Frontend UI remains a discoverable placeholder in `modules.ts` / `DashboardPage.tsx` for upcoming UI implementation.
+## Current Implementation
+
+The existing Business Intelligence module is registered as completed and exposed in Business Insights. Keep historical GBP analytics distinct from operational INR records.
+
+The module registry status describes the current module classification; it does not mean every target feature in the Technical Blueprint is complete. Workspace visibility is frontend navigation context, not backend authentication/RBAC.

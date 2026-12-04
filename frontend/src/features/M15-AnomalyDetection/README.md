@@ -1,7 +1,7 @@
 # M15 — Anomaly Detection
 
 - **Module ID & Official Name:** `M15` — Anomaly Detection
-- **Implementation Status:** `Not Implemented`
+- **Implementation Status:** `Placeholder` (registry status in `frontend/src/utils/modules.ts`)
 - **Provisional Developer Ownership:** Developer 2 (Business Intelligence & Predictive)
 
 ## Purpose
@@ -21,5 +21,8 @@ Detect and surface statistical and rule-based anomaly events across demand spike
 - `Purchase Manager`: Visible
 - `Finance Staff`: Visible
 
-## Known Backend / API Integration Status
-- Anomaly detection endpoints are **PLANNED** (not yet implemented on `main`).
+## Current Implementation
+
+M15 remains a placeholder in the current registry and is exposed in the Anomaly Detection tab; no implemented anomaly UI/API is claimed.
+
+The registry status is the source of truth for the current UI classification. Target requirements in the Blueprint remain specifications, not evidence of implementation.
