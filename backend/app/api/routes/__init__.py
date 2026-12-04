@@ -13,6 +13,7 @@ from app.api.routes import m14_planner
 from app.api.routes import orders
 from app.api.routes import products
 from app.api.routes import purchase_orders
+from app.api.routes import returns
 from app.api.routes import sales
 from app.api.routes import seasonality
 from app.api.routes import setup
@@ -39,3 +40,5 @@ api_router.include_router(analytics.router)
 api_router.include_router(lifecycle.intelligence_router)
 api_router.include_router(lifecycle.settings_router)
 api_router.include_router(seasonality.router)
+api_router.include_router(returns.returns_router)
+api_router.include_router(returns.returns_intelligence_router)
