@@ -4,7 +4,11 @@
 
 ---
 
-## Current Release Status (5 December 2026)\n\nPR [#12](https://github.com/Lalith-Manohar/LLM-Project1/pull/12) is merged into `main` (merge commit `bc0f9f8`). The current module status, five-group/eleven-tab navigation, contextual entity navigation, API notes, and verification record are maintained in [Current Implementation & Release Status](docs/IMPLEMENTATION_STATUS_2026-12-05.md).\n\n## Standard Environment & Database Contract
+## Current Release Status (5 December 2026)
+
+PR [#12](https://github.com/Lalith-Manohar/LLM-Project1/pull/12) is merged into `main` (merge commit `bc0f9f8`). The current module status, five-group/eleven-tab navigation, contextual entity navigation, API notes, and verification record are maintained in [Current Implementation & Release Status](docs/IMPLEMENTATION_STATUS_2026-12-05.md).
+
+## Standard Environment & Database Contract
 
 - **Database Engine:** MySQL `8.0.16+` (`InnoDB`, `utf8mb4`, `utf8mb4_unicode_ci`)
 - **Database Name:** `nexora_db` *(permanent application database)*
