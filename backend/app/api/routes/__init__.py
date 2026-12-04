@@ -4,6 +4,7 @@ from fastapi import APIRouter
 from app.api.routes import analytics
 from app.api.routes import categories
 from app.api.routes import customers
+from app.api.routes import finance
 from app.api.routes import forecast
 from app.api.routes import experimental_forecast
 from app.api.routes import inventory
@@ -42,3 +43,8 @@ api_router.include_router(lifecycle.settings_router)
 api_router.include_router(seasonality.router)
 api_router.include_router(returns.returns_router)
 api_router.include_router(returns.returns_intelligence_router)
+api_router.include_router(finance.invoices_router)
+api_router.include_router(finance.credit_notes_router)
+api_router.include_router(finance.refunds_router)
+api_router.include_router(finance.finance_router)
+api_router.include_router(finance.finance_settings_router)
