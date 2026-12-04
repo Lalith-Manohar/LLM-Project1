@@ -1,5 +1,8 @@
 # NEXORA — Application Functionality & System Workflow Guide
 
+> **Current implementation update — 5 December 2026:** PR #12 is merged. The current SPA uses five expandable navigation groups and eleven consolidated workflow tabs, with URL-backed inner-module selection and contextual navigation for products, suppliers, customers, sales orders, and purchase orders. Current module status and verification limitations are recorded in [Current Implementation & Release Status](IMPLEMENTATION_STATUS_2026-12-05.md). Older baseline references in this guide should be read as historical snapshots, not current repository state.
+
+
 - **Project:** NEXORA – AI-Powered Retail Management & Intelligence System
 - **Document Version:** 1.0 (Aligned with Technical Blueprint v2.2 & `FEATURES_STATUS.md` v2.3)
 - **Date:** 26 November 2026

@@ -1,5 +1,8 @@
 # KNOWN_ISSUES.md — NEXORA Technical Issue & Bug Registry
 
+> **Current verification note — 5 December 2026:** PR #12 release verification passed frontend typecheck, 52/52 frontend tests, production build, and 53 focused backend regression tests. One setup-wizard test remains environment-blocked because MySQL at `localhost:3306` was unavailable; browser automation could not attach to Chrome, so manual browser inspection remains outstanding. These are verification limitations, not claims of resolved application defects. See [release verification record](IMPLEMENTATION_STATUS_2026-12-05.md).
+
+
 This document maintains an active registry of known technical issues, architectural inconsistencies, and bugs across the NEXORA codebase. Issues must never be marked as resolved without empirical verification.
 
 ---

@@ -1,7 +1,7 @@
 # M02 — Supplier Management
 
 - **Module ID & Official Name:** `M02` — Supplier Management
-- **Implementation Status:** `Not Implemented`
+- **Implementation Status:** `Partial` (registry status in `frontend/src/utils/modules.ts`)
 - **Provisional Developer Ownership:** Developer 1 (Retail Foundation)
 
 ## Purpose
@@ -22,5 +22,8 @@ Manage vendor directory profiles, `supplier_products` mappings (`DDR-07`), and h
 - `Purchase Manager`: Visible
 - `Finance Staff`: Hidden
 
-## Known Backend / API Integration Status
-- Operational supplier and `supplier_products` CRUD endpoints are **PLANNED** (not yet implemented on `main`).
+## Current Implementation
+
+Supplier API routes are registered under `/api/v1/suppliers` (7 OpenAPI paths in the release check). Optional supplier fields can be explicitly cleared; omitted fields are preserved. Supplier contextual navigation is available. M02 is shared by two consolidated tabs, not duplicated.
+
+The module registry status describes the current module classification; it does not mean every target feature in the Technical Blueprint is complete. Workspace visibility is frontend navigation context, not backend authentication/RBAC.

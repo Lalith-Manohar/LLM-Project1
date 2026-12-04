@@ -1,5 +1,8 @@
 # NEXORA — API Documentation
 
+> **Current API implementation update — 5 December 2026:** PR #12 added/confirmed operational supplier routes under `/api/v1/suppliers` and customer routes under `/api/v1/customers`; the release OpenAPI inspection reported 83 paths and verified the customer and supplier route groups. Supplier/customer updates distinguish omitted fields from explicit nulls, customer update/status responses include currency-separated spending summaries, and customer mutations emit Tier 2 audit events. The earlier statement that M02–M18 operational APIs are all planned is no longer accurate for the implemented modules. A subsequent M07 implementation commit added `GET /api/v1/intelligence/seasonality/day-of-week`, `/heatmap`, `/monthly`, and `/compare`. See [Current Implementation & Release Status](IMPLEMENTATION_STATUS_2026-12-05.md). For exact live request/response schemas, inspect the route and schema source files and `/openapi.json`.
+
+
 - **Project:** NEXORA – AI-Powered Retail Management & Intelligence System
 - **Document Version:** 2.1 — Blueprint v2.2 & Database Schema v2.9 Consolidated API Reference
 - **Last Updated:** 27 November 2026

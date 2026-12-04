@@ -1,5 +1,8 @@
 # NEXORA Developer Integration Guide
 
+> **Current integration baseline — 5 December 2026:** M02 Supplier Management and M03 Customer Management are already integrated on `main`; do not recreate their routes, schemas, services, or page components. PR #12 also established the five-group/eleven-tab navigation and reusable contextual navigation. Branch from the latest `origin/main`, inspect existing code first, and update documentation when implementation status changes. Current release details: [Current Implementation & Release Status](IMPLEMENTATION_STATUS_2026-12-05.md).
+
+
 This guide explains how module developers (including **M03 Customer Management** and future modules) set up NEXORA locally, connect to the shared **`nexora_db`** MySQL 8 database, reuse centralized services, and submit clean integrations without breaking existing modules.
 
 ---

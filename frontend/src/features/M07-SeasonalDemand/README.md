@@ -1,7 +1,7 @@
 # M07 — Seasonal Demand Calendar
 
 - **Module ID & Official Name:** `M07` — Seasonal Demand Calendar
-- **Implementation Status:** `Not Implemented`
+- **Implementation Status:** `Completed` (registry status in `frontend/src/utils/modules.ts`)
 - **Provisional Developer Ownership:** Developer 2 (Business Intelligence & Predictive)
 
 ## Purpose
@@ -20,5 +20,16 @@ Visualize monthly and day-of-week clean demand intensity calendars to highlight 
 - `Purchase Manager`: Visible
 - `Finance Staff`: Hidden
 
-## Known Backend / API Integration Status
-- Seasonal demand calendar API endpoints are **PLANNED** (not yet implemented on `main`).
+## Current Implementation
+
+M07 is implemented in `M07Page.tsx` with four views: weekday demand patterns, a 12×7 month/weekday heatmap, monthly seasonal indices and surges, and period-over-period comparison.
+
+Backend endpoints:
+- `GET /api/v1/intelligence/seasonality/day-of-week`
+- `GET /api/v1/intelligence/seasonality/heatmap`
+- `GET /api/v1/intelligence/seasonality/monthly`
+- `GET /api/v1/intelligence/seasonality/compare`
+
+The views support source-origin, date, SKU, and category filters where applicable, show coverage/sparsity information, and include a disclaimer that historical patterns do not guarantee future recurrence. Focused tests were added in `backend/tests/test_m07_seasonality.py` and `frontend/tests/m07-seasonal-demand.test.tsx`.
+
+The registry status is the source of truth for the current UI classification. Target requirements in the Blueprint remain specifications, not evidence of implementation.
