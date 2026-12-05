@@ -6,6 +6,46 @@ This document maintains an active registry of known technical issues, architectu
 
 ## Active Issues
 
+### M13-KI-01: Live MySQL Integration Not Verified
+- **Issue ID:** `M13-KI-01`
+- **Module:** `M13` — Price & Revenue Intelligence
+- **Description:** M13 backend tests (`7/7` in `backend/tests/test_m13_price_revenue.py`) passed using the SQLite test fixture, but live integration against the MySQL `nexora_test_db` environment was not performed.
+- **Impact:** MySQL-specific query behavior and compatibility remain unverified (this is unverified behavior, not a confirmed defect).
+- **Status:** Open — Verification Pending
+- **Verification Needed:** Run `backend/tests/test_m13_price_revenue.py` against the disposable MySQL `nexora_test_db` environment.
+
+---
+
+### M13-KI-02: Browser End-to-End Testing Not Performed
+- **Issue ID:** `M13-KI-02`
+- **Module:** `M13` — Price & Revenue Intelligence
+- **Description:** Frontend Vitest tests (`4/4` in `frontend/tests/m13-price-revenue.test.tsx`), TypeScript typecheck, and Vite production build passed, but browser-based end-to-end testing was not performed.
+- **Impact:** Actual browser interaction with the live backend remains unverified (unverified behavior, not a confirmed defect).
+- **Status:** Open — Verification Pending
+- **Verification Needed:** Perform a focused browser E2E smoke test of `/dashboard` (`M13Page`) against a running FastAPI backend.
+
+---
+
+### M13-KI-03: Full UCI Dataset End-to-End Verification Not Performed
+- **Issue ID:** `M13-KI-03`
+- **Module:** `M13` — Price & Revenue Intelligence
+- **Description:** Full `online_retail_II.csv` end-to-end execution was not performed during Stage D; the UCI historical `GBP` analytics path was verified via unit/regression coverage with an injected DataFrame override.
+- **Impact:** Full-dataset performance and edge-case behavior on `online_retail_II.csv` remain unverified.
+- **Status:** Open — Verification Pending
+- **Verification Needed:** Execute `/api/v1/intelligence/*` with `source_origin=uci_historical` against the full `online_retail_II.csv` dataset.
+
+---
+
+### M13-KI-04: Operational Analytics Depend on Seeded Data
+- **Issue ID:** `M13-KI-04`
+- **Module:** `M13` — Price & Revenue Intelligence
+- **Description:** Operational `INR` analytics depend on relevant operational records being present (`Product`, `Transaction`/`TransactionItem`, `PurchaseOrder`/`PurchaseOrderItem`, and `Return`/`CreditNote`). Empty operational tables currently return safe empty responses.
+- **Impact:** Operational `INR` charts and tables remain empty until operational seed data is populated.
+- **Status:** Known Data Dependency
+- **Verification Needed:** Coordinate with the teammate managing operational seeds and verify `M13` operational `INR` views once seeded.
+
+---
+
 ### ISSUE-018: M16 Registry Status Does Not Reflect Implemented Page
 - **Issue ID:** `ISSUE-018`
 - **Module:** `M16` — Return Intelligence
