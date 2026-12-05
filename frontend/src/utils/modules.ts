@@ -140,7 +140,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 4 — AI & Predictive Intelligence',
     description: 'Read-only observational price distribution and revenue contribution analytics.',
     visibleIn: ['store_manager', 'purchase_manager', 'finance_staff'],
-    status: 'placeholder',
+    status: 'completed',
   },
   {
     id: 'M14',

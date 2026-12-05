@@ -7,6 +7,7 @@ from app.api.routes import customers
 from app.api.routes import finance
 from app.api.routes import forecast
 from app.api.routes import experimental_forecast
+from app.api.routes import intelligence
 from app.api.routes import inventory
 from app.api.routes import lifecycle
 from app.api.routes import m12_forecast
@@ -39,6 +40,7 @@ api_router.include_router(purchase_orders.purchase_orders_router)
 api_router.include_router(purchase_orders.procurement_settings_router)
 api_router.include_router(simulator.router)
 api_router.include_router(analytics.router)
+api_router.include_router(intelligence.router)
 api_router.include_router(lifecycle.intelligence_router)
 api_router.include_router(lifecycle.settings_router)
 api_router.include_router(seasonality.router)
