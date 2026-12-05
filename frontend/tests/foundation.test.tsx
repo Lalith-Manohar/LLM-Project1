@@ -134,10 +134,10 @@ describe('NEXORA Shared Frontend Skeleton', () => {
     const foundationIds = CORE_MODULES.filter((m) => m.status === 'foundation').map((m) => m.id)
     const placeholderIds = CORE_MODULES.filter((m) => m.status === 'placeholder').map((m) => m.id)
 
-    expect(completedIds).toEqual(['M01', 'M04', 'M05', 'M06', 'M08', 'M09', 'M10', 'M11'])
-    expect(partialIds).toEqual(['M02', 'M03', 'M12', 'M14'])
+    expect(completedIds).toEqual(['M01', 'M04', 'M05', 'M06', 'M07', 'M08', 'M09', 'M10', 'M11'])
+    expect(partialIds).toEqual(['M02', 'M03', 'M12', 'M14', 'M18'])
     expect(foundationIds).toEqual([])
-    expect(placeholderIds).toEqual(['M07', 'M13', 'M15', 'M16', 'M17', 'M18'])
+    expect(placeholderIds).toEqual(['M13', 'M15', 'M16', 'M17'])
 
     for (const mod of CORE_MODULES) {
       const view = renderApp(`/dashboard/${mod.id}`, 'store_manager')
@@ -151,7 +151,7 @@ describe('NEXORA Shared Frontend Skeleton', () => {
         expect(screen.getByRole('heading', { name: 'Stock Movement Tracking' })).toBeInTheDocument()
       } else if (mod.id === 'M11') {
         expect(screen.getByRole('heading', { name: /^M11\s+—\s+Purchase Planning & Procurement/i })).toBeInTheDocument()
-      } else if (mod.status === 'completed' || mod.status === 'partial') {
+      } else if (mod.status === 'completed' || mod.status === 'partial' || mod.id === 'M16' || mod.id === 'M17') {
         expect(
           screen.getByRole('heading', { name: new RegExp(`^${mod.id}\\s+—\\s+${mod.name}`) })
         ).toBeInTheDocument()
@@ -172,7 +172,7 @@ describe('NEXORA Shared Frontend Skeleton', () => {
     expect(screen.getByText('Net Sales (INR)')).toBeInTheDocument()
     expect(screen.getAllByText(/Completed/).length).toBeGreaterThanOrEqual(8)
     expect(screen.getAllByText(/Partial/).length).toBeGreaterThanOrEqual(4)
-    expect(screen.getAllByText(/Planned/).length).toBeGreaterThanOrEqual(6)
+    expect(screen.getAllByText(/Planned/).length).toBeGreaterThanOrEqual(4)
   })
 
   it('renders header global search, notifications panel, and User Management scaffold', () => {

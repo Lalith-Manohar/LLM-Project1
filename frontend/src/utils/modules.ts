@@ -180,7 +180,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 5 — Business Operations',
     description: 'Internal warehouse pick lists, split shipments, packing slips, and routing labels.',
     visibleIn: ['store_manager', 'inventory_staff', 'finance_staff'],
-    status: 'placeholder',
+    status: 'partial',
   },
 ]
 

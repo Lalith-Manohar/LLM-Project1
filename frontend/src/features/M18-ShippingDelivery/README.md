@@ -1,7 +1,7 @@
 # M18 — Shipping & Delivery
 
 - **Module ID & Official Name:** `M18` — Shipping & Delivery
-- **Implementation Status:** `Not Implemented`
+- **Implementation Status:** `Partially Implemented` (Backend `/api/v1/shipping` + Frontend `M18Page.tsx` complete; live MySQL 8.x concurrency acceptance pending)
 - **Provisional Developer Ownership:** Developer 4 (Business Operations)
 
 ## Purpose

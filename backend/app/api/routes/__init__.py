@@ -18,6 +18,7 @@ from app.api.routes import returns
 from app.api.routes import sales
 from app.api.routes import seasonality
 from app.api.routes import setup
+from app.api.routes import shipping
 from app.api.routes import simulator
 from app.api.routes import suppliers
 
@@ -48,3 +49,4 @@ api_router.include_router(finance.credit_notes_router)
 api_router.include_router(finance.refunds_router)
 api_router.include_router(finance.finance_router)
 api_router.include_router(finance.finance_settings_router)
+api_router.include_router(shipping.router)

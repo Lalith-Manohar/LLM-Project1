@@ -6,6 +6,40 @@ This document maintains an active registry of known technical issues, architectu
 
 ## Active Issues
 
+### ISSUE-018: M16 Registry Status Does Not Reflect Implemented Page
+- **Issue ID:** `ISSUE-018`
+- **Module:** `M16` — Return Intelligence
+- **Title:** Registry status does not reflect implemented page
+- **Description:** `M16Page.tsx` implements an operational Return Intelligence page (`M16 — Return Intelligence`), while its entry in `CORE_MODULES` still carries `status: 'placeholder'`. *(Pre-existing inconsistency on `main` `af17c01`, not an M18 regression; does not imply all M16 features are complete.)*
+- **Evidence:**
+  - `frontend/src/features/M16-ReturnIntelligence/M16Page.tsx` (lines 378–395: `PageHeader` `title="M16 — Return Intelligence"`)
+  - `frontend/src/utils/modules.ts` (lines 162–168: `id: 'M16'`, `status: 'placeholder'`)
+  - `frontend/tests/foundation.test.tsx` (line 154: adjusted to recognize M16's implemented heading)
+- **Impact:** Incorrect module-status metadata (`Planned`) in dashboards and module-status reporting.
+- **Severity:** Low
+- **Status:** Open / Known Issue
+- **Resolution:** Requires a separate coordinator-approved registry reconciliation of `modules.ts` and `foundation.test.tsx` (and feature audit before marking complete).
+- **Scope:** Not part of M18 implementation.
+
+---
+
+### ISSUE-019: M17 Registry Status Does Not Reflect Implemented Page
+- **Issue ID:** `ISSUE-019`
+- **Module:** `M17` — Billing & Finance
+- **Title:** Registry status does not reflect implemented page
+- **Description:** `M17Page.tsx` implements an operational Billing & Finance page (`M17 — Billing & Finance`), while its entry in `CORE_MODULES` still carries `status: 'placeholder'`. *(Pre-existing inconsistency on `main` `af17c01`, not an M18 regression; does not imply all M17 features are complete.)*
+- **Evidence:**
+  - `frontend/src/features/M17-BillingFinance/M17Page.tsx` (lines 479–496: `PageHeader` `title="M17 — Billing & Finance"`)
+  - `frontend/src/utils/modules.ts` (lines 170–176: `id: 'M17'`, `status: 'placeholder'`)
+  - `frontend/tests/foundation.test.tsx` (line 154: adjusted to recognize M17's implemented heading)
+- **Impact:** Incorrect module-status metadata (`Planned`) in dashboards and module-status reporting.
+- **Severity:** Low
+- **Status:** Open / Known Issue
+- **Resolution:** Requires a separate coordinator-approved registry reconciliation of `modules.ts` and `foundation.test.tsx` (and feature audit before marking complete).
+- **Scope:** Not part of M18 implementation.
+
+---
+
 ### ISSUE-003: Legacy Documentation Files in docs/
 - **Severity:** Low
 - **Module Affected:** Documentation
