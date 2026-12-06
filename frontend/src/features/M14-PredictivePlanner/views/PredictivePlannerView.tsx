@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight, BellRing, RefreshCw, Search, ShieldAlert } from 'lucide-react'
 import {
   Badge,
@@ -18,6 +18,8 @@ import {
   TableRow,
 } from '@/components/shared'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
+import { RelatedModulesMenu } from '@/components/shared/RelatedModulesMenu'
+import { parseEntityContext } from '@/utils/contextualNavigation'
 import { InventoryRecommendPanel, type RecommendPrefill } from '../components/InventoryRecommendPanel'
 import { PlannerKpiCards } from '../components/PlannerKpiCards'
 import { SkuEvaluationModal } from '../components/SkuEvaluationModal'
@@ -35,8 +37,20 @@ const RISK_BADGE_CLASSES: Record<RiskStatus, string> = {
 
 export function PredictivePlannerView() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const entityCtx = parseEntityContext(searchParams)
+  const contextSku =
+    entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.sku ? entityCtx.sku : ''
+  const contextProductId =
+    entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.entityId
+      ? Number(entityCtx.entityId)
+      : null
   const { activeWorkspace } = useWorkspace()
-  const [calcPrefill, setCalcPrefill] = useState<RecommendPrefill | null>(null)
+  const [calcPrefill, setCalcPrefill] = useState<RecommendPrefill | null>(
+    contextSku
+      ? { stock_code: contextSku, current_stock: 0, lead_time_days: null }
+      : null
+  )
   const {
     horizonDays,
     setHorizonDays,
@@ -58,7 +72,21 @@ export function PredictivePlannerView() {
     refreshResult,
     refreshError,
     refreshAndEmitAlerts,
-  } = usePredictivePlanner(activeWorkspace)
+  } = usePredictivePlanner(activeWorkspace, contextSku)
+
+  useEffect(() => {
+    if (!contextSku) return
+    const matched = data?.items.find(
+      (r) =>
+        (contextProductId !== null && r.product_id === contextProductId) ||
+        r.stock_code.toUpperCase() === contextSku.toUpperCase()
+    )
+    setCalcPrefill({
+      stock_code: contextSku,
+      current_stock: matched ? matched.stock_metrics.available_stock : 0,
+      lead_time_days: matched ? matched.supplier_info.lead_time_days : null,
+    })
+  }, [contextSku, contextProductId, data?.items])
 
   const handleSendToSimulator = (evaluation: PlannerSkuEvaluation) => {
     const recommendedOrderQty =
@@ -326,6 +354,7 @@ export function PredictivePlannerView() {
                             M11 Preview
                             <ArrowRight className="ml-1 h-3 w-3" />
                           </Button>
+                          <RelatedModulesMenu entityType="product" entityId={row.product_id} sku={row.stock_code} />
                         </div>
                       </TableCell>
                     </TableRow>

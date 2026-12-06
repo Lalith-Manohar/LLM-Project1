@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AlertCircle, BarChart3, Download, RefreshCw, ShieldCheck } from 'lucide-react'
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input } from '@/components/shared'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
+import { parseEntityContext } from '@/utils/contextualNavigation'
 import { getWorkspaceById } from '@/utils/modules'
 import { CountryBarChart, SalesTrendChart } from '../components/BiCharts'
 import { KpiSummaryGrid } from '../components/KpiSummaryGrid'
@@ -36,6 +38,10 @@ const WORKSPACE_M06_SCOPE: Record<string, string> = {
 
 export function BusinessIntelligenceView() {
   const { activeWorkspace } = useWorkspace()
+  const [searchParams] = useSearchParams()
+  const entityCtx = parseEntityContext(searchParams)
+  const initialContextSku =
+    entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.sku ? entityCtx.sku : ''
   const workspaceDef = getWorkspaceById(activeWorkspace)
 
   // Draft filter inputs & applied filter state
@@ -43,7 +49,7 @@ export function BusinessIntelligenceView() {
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [country, setCountry] = useState('')
-  const [stockCode, setStockCode] = useState('')
+  const [stockCode, setStockCode] = useState(initialContextSku)
 
   const [granularity, setGranularity] = useState<GranularityType>('month')
   const [trendMetric, setTrendMetric] = useState<'gross_revenue' | 'net_revenue' | 'gross_units'>(
@@ -64,7 +70,15 @@ export function BusinessIntelligenceView() {
     end_date?: string
     country?: string
     stock_code?: string
-  }>({})
+  }>(initialContextSku ? { stock_code: initialContextSku } : {})
+
+  useEffect(() => {
+    if (entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.sku) {
+      setStockCode(entityCtx.sku)
+      setRankingPage(1)
+      setAppliedDates((prev) => ({ ...prev, stock_code: entityCtx.sku }))
+    }
+  }, [entityCtx?.valid, entityCtx?.entityType, entityCtx?.entityId, entityCtx?.sku])
 
   useEffect(() => {
     if (activeWorkspace === 'inventory_staff') {

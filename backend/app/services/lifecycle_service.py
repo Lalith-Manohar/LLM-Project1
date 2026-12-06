@@ -461,8 +461,9 @@ class LifecycleService:
         *,
         product_identifier: Union[int, str],
         provenance: RequestProvenance,
+        lookup_by: Literal["auto", "stock_code", "id"] = "auto",
     ) -> LifecycleDetailResponse:
-        product = self._repository.get_product(product_identifier)
+        product = self._repository.get_product(product_identifier, lookup_by=lookup_by)
         if product is None:
             raise LifecycleNotFoundError(f"Product '{product_identifier}' was not found in lifecycle catalog.")
 
@@ -485,8 +486,9 @@ class LifecycleService:
         *,
         product_identifier: Union[int, str],
         provenance: RequestProvenance,
+        lookup_by: Literal["auto", "stock_code", "id"] = "auto",
     ) -> LifecycleHistoryResponse:
-        product = self._repository.get_product(product_identifier)
+        product = self._repository.get_product(product_identifier, lookup_by=lookup_by)
         if product is None:
             raise LifecycleNotFoundError(f"Product '{product_identifier}' was not found in lifecycle catalog.")
 

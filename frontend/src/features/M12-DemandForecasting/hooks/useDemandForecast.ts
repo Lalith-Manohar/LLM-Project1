@@ -150,10 +150,18 @@ function normalizeFromCatalog(res: SkuForecastLookupResponse): NormalizedForecas
   }
 }
 
-export function useDemandForecast(workspace: WorkspaceId) {
-  const [searchQuery, setSearchQuery] = useState('')
+export function useDemandForecast(workspace: WorkspaceId, initialSku = '') {
+  const trimmedInitialSku = initialSku.trim()
+  const [searchQuery, setSearchQuery] = useState(trimmedInitialSku)
   const [catalogSkus, setCatalogSkus] = useState<CatalogSkuOption[]>([])
-  const [selectedSku, setSelectedSku] = useState<string>('85123A')
+  const [selectedSku, setSelectedSku] = useState<string>(trimmedInitialSku || '85123A')
+
+  useEffect(() => {
+    if (trimmedInitialSku) {
+      setSearchQuery(trimmedInitialSku)
+      setSelectedSku(trimmedInitialSku)
+    }
+  }, [trimmedInitialSku])
   const [selectedHorizons, setSelectedHorizons] = useState<SupportedHorizon[]>(DEFAULT_HORIZONS)
   const [inferenceMode, setInferenceMode] = useState<ForecastInferenceMode>('auto_post')
   const [persistToDb, setPersistToDb] = useState<boolean>(false)

@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { UNSAFE_LocationContext } from 'react-router-dom'
 import type { ConsolidatedTabId, CoreModuleId, WorkspaceId } from '@/types/workspace'
 import { CORE_MODULES } from '@/utils/modules'
 
@@ -13,6 +15,7 @@ export interface ParsedEntityContext {
   valid: boolean
   entityType?: EntityType
   entityId?: string
+  sku?: string
   returnTo?: string
 }
 
@@ -77,19 +80,47 @@ export function getContextualDestinations(
   })
 }
 
+export function sanitizeReturnTo(raw?: string | null): string | undefined {
+  if (!raw) return undefined
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith('/dashboard')) return undefined
+  const qIndex = trimmed.indexOf('?')
+  if (qIndex === -1) return trimmed
+  const path = trimmed.slice(0, qIndex)
+  const qs = new URLSearchParams(trimmed.slice(qIndex + 1))
+  qs.delete('returnTo')
+  const query = qs.toString()
+  return query ? `${path}?${query}` : path
+}
+
+export function buildClearedContextUrl(pathname: string, searchParams: URLSearchParams): string {
+  const qs = new URLSearchParams(searchParams)
+  qs.delete('entityType')
+  qs.delete('entityId')
+  qs.delete('sku')
+  qs.delete('returnTo')
+  const query = qs.toString()
+  return query ? `${pathname}?${query}` : pathname
+}
+
 export function buildContextualUrl(params: {
   tabId: ConsolidatedTabId
   moduleId: CoreModuleId
   entityType: EntityType
   entityId: string | number
+  sku?: string
   returnTo?: string
 }): string {
   const qs = new URLSearchParams()
   qs.set('module', params.moduleId)
   qs.set('entityType', params.entityType)
   qs.set('entityId', String(params.entityId))
-  if (params.returnTo && params.returnTo.startsWith('/dashboard')) {
-    qs.set('returnTo', params.returnTo)
+  if (params.sku && params.sku.trim()) {
+    qs.set('sku', params.sku.trim())
+  }
+  const cleanReturn = sanitizeReturnTo(params.returnTo)
+  if (cleanReturn) {
+    qs.set('returnTo', cleanReturn)
   }
   return `/dashboard/tab/${params.tabId}?${qs.toString()}`
 }
@@ -106,11 +137,23 @@ export function parseEntityContext(searchParams: URLSearchParams): ParsedEntityC
   if (!/^[1-9]\d*$/.test(trimmedId)) {
     return { valid: false, entityType: rawType as EntityType }
   }
-  const rawReturn = searchParams.get('returnTo')
+  const rawSku = searchParams.get('sku')?.trim()
+  const rawReturn = sanitizeReturnTo(searchParams.get('returnTo'))
   return {
     valid: true,
     entityType: rawType as EntityType,
     entityId: trimmedId,
-    returnTo: rawReturn && rawReturn.startsWith('/dashboard') ? rawReturn : undefined,
+    sku: rawSku || undefined,
+    returnTo: rawReturn,
   }
+}
+
+/**
+ * Safely reads entity context from React Router's location when inside a Router,
+ * returning null when a component is rendered standalone in unit tests.
+ */
+export function useOptionalEntityContext(): ParsedEntityContext | null {
+  const locationCtx = useContext(UNSAFE_LocationContext)
+  if (!locationCtx?.location?.search) return null
+  return parseEntityContext(new URLSearchParams(locationCtx.location.search))
 }

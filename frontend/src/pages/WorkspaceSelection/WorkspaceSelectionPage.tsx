@@ -34,6 +34,7 @@ export function WorkspaceSelectionPage() {
   const { hasSavedWorkspace, setWorkspace } = useWorkspace()
   const { theme, toggleTheme } = useTheme()
   const [demoUsers, setDemoUsers] = useState<DemoUser[] | null>(null)
+  const [demoUsersError, setDemoUsersError] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -42,10 +43,18 @@ export function WorkspaceSelectionPage() {
       .then((res) => {
         if (active && Array.isArray(res.items)) {
           setDemoUsers(res.items)
+          setDemoUsersError(null)
         }
       })
-      .catch(() => {
-        if (active) setDemoUsers(null)
+      .catch((err) => {
+        if (active) {
+          setDemoUsers(null)
+          setDemoUsersError(
+            err instanceof Error
+              ? `Unable to load demo users (${err.message}). Using default workspace cards.`
+              : 'Unable to load demo users. Using default workspace cards.'
+          )
+        }
       })
     return () => {
       active = false
@@ -109,6 +118,15 @@ export function WorkspaceSelectionPage() {
             Workspace selection configures UI navigation and demonstration-level authorization only; it does not represent real authentication.
           </p>
         </div>
+
+        {demoUsersError && (
+          <div
+            role="alert"
+            className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+          >
+            {demoUsersError}
+          </div>
+        )}
 
         {cards.length === 0 ? (
           <Card>

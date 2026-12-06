@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, BarChart3, Info, RefreshCw, TrendingUp } from 'lucide-react'
 import { ApiError } from '@/services/api/client'
+import { useOptionalEntityContext } from '@/utils/contextualNavigation'
 import { m13Api } from '@/services/m13Api'
 import type {
   M13CategoryOption,
@@ -41,9 +42,19 @@ function formatNumber(
 }
 
 export function M13Page() {
+  const entityCtx = useOptionalEntityContext()
+  const initialContextSku =
+    entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.sku ? entityCtx.sku : ''
+
   const [sourceOrigin, setSourceOrigin] = useState<M13SourceOrigin>('operational')
   const [categoryId, setCategoryId] = useState<string>('')
-  const [stockCode, setStockCode] = useState<string>('')
+  const [stockCode, setStockCode] = useState<string>(initialContextSku)
+
+  useEffect(() => {
+    if (entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.sku) {
+      setStockCode(entityCtx.sku)
+    }
+  }, [entityCtx?.valid, entityCtx?.entityType, entityCtx?.entityId, entityCtx?.sku])
   const [startDate, setStartDate] = useState<string>('')
   const [endDate, setEndDate] = useState<string>('')
   const [minPrice, setMinPrice] = useState<string>('')

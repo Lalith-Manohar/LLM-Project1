@@ -18,7 +18,9 @@ Covers all DDR-08 & DDR-10 requirements:
 
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Optional
 import pytest
+from fastapi import Header
 from fastapi.testclient import TestClient
 
 from app.core.interfaces import InMemoryAlertPublisher, InMemoryAuditLogger
@@ -515,6 +517,21 @@ class TestM08BusinessLogic:
                 ),
                 provenance=_prov("store_manager"),
             )
+
+
+def _synthetic_provenance(
+    x_nexora_workspace: Optional[str] = Header(default="store_manager", alias="X-NEXORA-Workspace"),
+    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    x_nexora_operator: Optional[str] = Header(default=None, alias="X-NEXORA-Operator-Ref"),
+) -> RequestProvenance:
+    ws = normalize_workspace_header(x_nexora_workspace) or "store_manager"
+    return RequestProvenance(
+        selected_workspace=ws,
+        action_source="API",
+        operator_ref=x_nexora_operator,
+        correlation_id=(x_correlation_id or "test-corr"),
+        demo_user_key="demo_store_manager",
+    )
 
 
 class TestM08LifecycleEndpoints:

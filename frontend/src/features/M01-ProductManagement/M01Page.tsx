@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import {
   Button,
@@ -15,6 +16,7 @@ import {
 } from '@/components/shared'
 import { RelatedModulesMenu } from '@/components/shared/RelatedModulesMenu'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
+import { parseEntityContext } from '@/utils/contextualNavigation'
 import { CategorySection } from './components/CategorySection'
 import { ProductFormModal } from './components/ProductFormModal'
 import { UomConversionsModal } from './components/UomConversionsModal'
@@ -28,6 +30,10 @@ import type { Category, Product, ProductSortField, SortDirection } from './types
 
 export function M01Page() {
   const { activeWorkspace } = useWorkspace()
+  const [searchParams] = useSearchParams()
+  const entityCtx = parseEntityContext(searchParams)
+  const initialContextSku =
+    entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.sku ? entityCtx.sku : ''
   const canManage = activeWorkspace === 'store_manager'
 
   const [activeTab, setActiveTab] = useState<'products' | 'categories'>('products')
@@ -37,7 +43,21 @@ export function M01Page() {
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(initialContextSku)
+  const hadContextRef = useRef(Boolean(initialContextSku))
+
+  useEffect(() => {
+    if (entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.sku) {
+      hadContextRef.current = true
+      setActiveTab('products')
+      setSearch(entityCtx.sku)
+      setPage(1)
+    } else if (hadContextRef.current) {
+      hadContextRef.current = false
+      setSearch('')
+      setPage(1)
+    }
+  }, [entityCtx?.valid, entityCtx?.entityType, entityCtx?.entityId, entityCtx?.sku])
   const [categoryId, setCategoryId] = useState('')
   const [activeFilter, setActiveFilter] = useState('')
   const [uciFilter, setUciFilter] = useState('')
@@ -167,7 +187,14 @@ export function M01Page() {
     {
       key: 'price',
       header: 'Unit Price',
-      render: (p) => `${p.currency_code} ${p.current_unit_price}`,
+      render: (p) =>
+        Number(p.current_unit_price) <= 0 ? (
+          <StatusBadge variant="neutral">
+            {p.is_uci_baseline ? 'Unpriced (Historical)' : 'Unpriced'}
+          </StatusBadge>
+        ) : (
+          `${p.currency_code} ${p.current_unit_price}`
+        ),
     },
     { key: 'uom', header: 'Base UoM', render: (p) => p.base_uom },
     {
@@ -196,7 +223,7 @@ export function M01Page() {
           <Button variant="outline" size="sm" onClick={() => setUomProduct(p)}>
             View / UoM
           </Button>
-          <RelatedModulesMenu entityType="product" entityId={p.id} />
+          <RelatedModulesMenu entityType="product" entityId={p.id} sku={p.stock_code} />
           {canManage && (
             <>
               <Button

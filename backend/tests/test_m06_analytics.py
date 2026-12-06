@@ -16,7 +16,9 @@ Covers:
 
 from datetime import date
 from decimal import Decimal
+from typing import Optional
 import pytest
+from fastapi import Header
 from fastapi.testclient import TestClient
 
 from app.core.interfaces import neutralize_csv_cell, serialize_formula_safe_csv
@@ -350,6 +352,21 @@ class TestM06BusinessLogic:
         assert neutralize_csv_cell("NormalSKU") == "NormalSKU"
         csv_out = serialize_formula_safe_csv(["sku", "formula"], [{"sku": "85123A", "formula": "=1+1"}])
         assert "'=1+1" in csv_out
+
+
+def _synthetic_provenance(
+    x_nexora_workspace: Optional[str] = Header(default="store_manager", alias="X-NEXORA-Workspace"),
+    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    x_nexora_operator: Optional[str] = Header(default=None, alias="X-NEXORA-Operator-Ref"),
+) -> RequestProvenance:
+    ws = normalize_workspace_header(x_nexora_workspace) or "store_manager"
+    return RequestProvenance(
+        selected_workspace=ws,
+        action_source="API",
+        operator_ref=x_nexora_operator,
+        correlation_id=(x_correlation_id or "test-corr"),
+        demo_user_key="demo_store_manager",
+    )
 
 
 class TestM06AnalyticsEndpoints:

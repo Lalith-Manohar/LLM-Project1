@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Button,
   Card,
@@ -18,6 +19,7 @@ import {
   type TableColumn,
 } from '@/components/shared'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
+import { parseEntityContext } from '@/utils/contextualNavigation'
 import type { WorkspaceId } from '@/types/workspace'
 import { formatM10ApiError, listMovements, listProductMovements } from './services/m10Api'
 import type {
@@ -49,6 +51,17 @@ function toUtcIso(dateInput: string, endOfDay: boolean): string | undefined {
 
 export function M10Page() {
   const { activeWorkspace } = useWorkspace()
+  const [searchParams] = useSearchParams()
+  const entityCtx = parseEntityContext(searchParams)
+  const initialProdScope =
+    entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.entityId
+      ? {
+          id: Number(entityCtx.entityId),
+          label: entityCtx.sku
+            ? `${entityCtx.sku} (#${entityCtx.entityId})`
+            : `Product #${entityCtx.entityId}`,
+        }
+      : null
 
   const [items, setItems] = useState<MovementItem[]>([])
   const [total, setTotal] = useState(0)
@@ -56,8 +69,29 @@ export function M10Page() {
   const [pageSize, setPageSize] = useState(25)
   const [totalPages, setTotalPages] = useState(0)
 
-  const [scopedProduct, setScopedProduct] = useState<{ id: number; label: string } | null>(null)
-  const [productIdFilter, setProductIdFilter] = useState('')
+  const [scopedProduct, setScopedProduct] = useState<{ id: number; label: string } | null>(initialProdScope)
+  const [productIdFilter, setProductIdFilter] = useState(
+    initialProdScope ? String(initialProdScope.id) : ''
+  )
+  const hadContextRef = useRef(Boolean(initialProdScope))
+
+  useEffect(() => {
+    if (entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.entityId) {
+      hadContextRef.current = true
+      const nextId = Number(entityCtx.entityId)
+      const nextLabel = entityCtx.sku
+        ? `${entityCtx.sku} (#${entityCtx.entityId})`
+        : `Product #${entityCtx.entityId}`
+      setScopedProduct({ id: nextId, label: nextLabel })
+      setProductIdFilter(entityCtx.entityId)
+      setPage(1)
+    } else if (hadContextRef.current) {
+      hadContextRef.current = false
+      setScopedProduct(null)
+      setProductIdFilter('')
+      setPage(1)
+    }
+  }, [entityCtx?.valid, entityCtx?.entityType, entityCtx?.entityId, entityCtx?.sku])
   const [movementType, setMovementType] = useState('')
   const [referenceType, setReferenceType] = useState('')
   const [referenceIdFilter, setReferenceIdFilter] = useState('')

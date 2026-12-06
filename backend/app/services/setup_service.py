@@ -32,6 +32,7 @@ from app.schemas.setup import (
 )
 from app.services.audit_service import audit_service
 from app.services.customer_service import ensure_guest_customer_initialized
+from app.services.demo_user_service import demo_user_service
 from app.services.inventory_foundation import m09_inventory_initializer
 from app.services.uci_sku_seed import (
     get_eligible_uci_stock_codes,
@@ -386,6 +387,8 @@ def run_migrations() -> MigrateDatabaseResponse:
     if verify.verified:
         baseline = ensure_uci_baseline_initialized()
         ensure_guest_customer_initialized()
+        with session_scope() as db:
+            demo_user_service.ensure_default_demo_users(db, commit=False)
         if baseline["status"] == "seeded":
             message = (
                 "Alembic migrations applied and verified; "

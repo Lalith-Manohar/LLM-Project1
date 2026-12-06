@@ -80,10 +80,12 @@ export async function fetchLifecyclePortfolio(
 
 export async function fetchLifecycleSkuDetail(
   productIdOrSku: number | string,
-  workspace: WorkspaceId
+  workspace: WorkspaceId,
+  lookupBy: 'auto' | 'stock_code' | 'id' = 'auto'
 ): Promise<LifecycleDetailResponse> {
+  const qs = lookupBy && lookupBy !== 'auto' ? `?by=${encodeURIComponent(lookupBy)}` : ''
   return apiClient.get<LifecycleDetailResponse>(
-    `/api/v1/intelligence/lifecycle/${encodeURIComponent(String(productIdOrSku))}`,
+    `/api/v1/intelligence/lifecycle/${encodeURIComponent(String(productIdOrSku))}${qs}`,
     {
       headers: workspaceHeaders(workspace),
     }

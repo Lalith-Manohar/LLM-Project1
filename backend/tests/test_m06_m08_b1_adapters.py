@@ -473,3 +473,86 @@ def test_sqlalchemy_lifecycle_uses_first_observed_sales_for_uci_created_in_2026(
         assert eval2.evaluated_count == 1
         snap_count_2 = len(s.execute(select(ProductLifecycleSnapshot)).scalars().all())
         assert snap_count_2 == 2
+
+
+def test_m06_and_m07_routes_read_operational_sales_from_db():
+    """Verify M06 /analytics/* and M07 /intelligence/seasonality/* read operational DB sales without in-memory injection."""
+    from fastapi.testclient import TestClient
+    from app.api.routes.analytics import _get_optional_db as analytics_db_dep
+    from app.api.routes.seasonality import _get_optional_db as seasonality_db_dep
+    from app.core.provenance import get_request_provenance
+    from app.main import app
+
+    SessionLocal = _sqlite_b1_session_factory()
+    with SessionLocal() as s, s.begin():
+        cat = Category(name="Stationery")
+        s.add(cat)
+        s.flush()
+        p = Product(
+            stock_code="OP-ROUTE-01",
+            description="Operational Pen",
+            category_id=cat.id,
+            current_unit_price=Decimal("100.00"),
+            currency_code="INR",
+            is_uci_baseline=False,
+        )
+        s.add(p)
+        s.flush()
+        tx = Transaction(
+            invoice_number="SALE-ROUTE-01",
+            transaction_date=datetime(2026, 12, 6, 10, 0, 0),
+            country="India",
+            transaction_type="standard",
+            source_origin="operational",
+            currency_code="INR",
+            total_amount=Decimal("400.00"),
+            status="completed",
+        )
+        s.add(tx)
+        s.flush()
+        s.add(
+            TransactionItem(
+                transaction_id=tx.id,
+                product_id=p.id,
+                quantity=Decimal("4.0000"),
+                base_uom_quantity=Decimal("4.0000"),
+                unit_price=Decimal("100.00"),
+                line_total=Decimal("400.00"),
+            )
+        )
+
+    def _override_db():
+        with SessionLocal() as db:
+            yield db
+
+    app.dependency_overrides[analytics_db_dep] = _override_db
+    app.dependency_overrides[seasonality_db_dep] = _override_db
+    app.dependency_overrides[get_request_provenance] = lambda: RequestProvenance(
+        selected_workspace="store_manager",
+        action_source="UI",
+        operator_ref="test-m06-m07",
+        correlation_id="corr-m06-m07",
+    )
+    try:
+        client = TestClient(app)
+        m06 = client.get(
+            "/api/v1/analytics/summary?source_origin=operational",
+            headers={"X-NEXORA-Workspace": "store_manager"},
+        )
+        assert m06.status_code == 200
+        op_block = m06.json()["operational"]
+        assert op_block["data_span"]["has_data"] is True
+        assert op_block["data_span"]["record_count"] == 1
+        assert op_block["gross_revenue"] == "400.00"
+
+        m07 = client.get(
+            "/api/v1/intelligence/seasonality/day-of-week?source_origin=operational",
+            headers={"X-NEXORA-Workspace": "store_manager"},
+        )
+        assert m07.status_code == 200
+        m07_src = m07.json()["sources"][0]
+        assert m07_src["data_span"]["has_data"] is True
+        assert m07_src["total_gross_units"] == "4.0000"
+        assert m07_src["total_gross_revenue"] == "400.00"
+    finally:
+        app.dependency_overrides.clear()

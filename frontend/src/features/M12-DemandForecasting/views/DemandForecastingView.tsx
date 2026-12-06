@@ -21,6 +21,7 @@ import {
   Input,
 } from '@/components/shared'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
+import { useOptionalEntityContext } from '@/utils/contextualNavigation'
 import { ForecastHorizonChart } from '../components/ForecastHorizonChart'
 import { ModelMetricsPanel } from '../components/ModelMetricsPanel'
 import { useDemandForecast } from '../hooks/useDemandForecast'
@@ -66,6 +67,9 @@ function formatPayloadUomQty(payload: Record<string, unknown>): string {
 
 export function DemandForecastingView() {
   const { activeWorkspace } = useWorkspace()
+  const entityCtx = useOptionalEntityContext()
+  const contextSku =
+    entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.sku ? entityCtx.sku : ''
   const {
     searchQuery,
     setSearchQuery,
@@ -117,7 +121,7 @@ export function DemandForecastingView() {
     runningDriftCheck,
     driftError,
     runDriftCheck,
-  } = useDemandForecast(activeWorkspace)
+  } = useDemandForecast(activeWorkspace, contextSku)
 
   const updateFeature = (field: keyof typeof manualFeatures, raw: string) => {
     const parsed = Math.max(0, Number(raw) || 0)

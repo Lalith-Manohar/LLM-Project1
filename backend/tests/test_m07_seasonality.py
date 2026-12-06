@@ -2,8 +2,10 @@
 
 from datetime import date
 from decimal import Decimal
+from typing import Optional
 import pandas as pd
 import pytest
+from fastapi import Header
 from fastapi.testclient import TestClient
 
 from app.db.session import get_db
@@ -156,20 +158,33 @@ def test_m07_sku_category_filtering_and_source_separation() -> None:
     assert op_blk.total_gross_units == Decimal("5.0000")
 
 
+def _synthetic_provenance(
+    x_nexora_workspace: Optional[str] = Header(default="store_manager", alias="X-NEXORA-Workspace"),
+    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    x_nexora_operator: Optional[str] = Header(default=None, alias="X-NEXORA-Operator-Ref"),
+) -> RequestProvenance:
+    ws = normalize_workspace_header(x_nexora_workspace) or "store_manager"
+    return RequestProvenance(
+        selected_workspace=ws,
+        action_source="API",
+        operator_ref=x_nexora_operator,
+        correlation_id=(x_correlation_id or "test-corr"),
+        demo_user_key="demo_store_manager",
+    )
+
+
 def test_m07_compare_and_http_422_validation(monkeypatch: pytest.MonkeyPatch) -> None:
     repo = _build_synthetic_repo()
     monkeypatch.setattr(seasonality_service, "_repo", repo)
-
-    app.dependency_overrides[get_db] = make_demo_user_db_override()
+    app.dependency_overrides[get_request_provenance] = _synthetic_provenance
     try:
-        with LegacyAuthorizedTestClient(app) as client:
+        with TestClient(app) as client:
             # Invalid date range -> 422
             bad = client.get(
                 "/api/v1/intelligence/seasonality/day-of-week",
                 params={"start_date": "2011-05-10", "end_date": "2011-05-01"},
             )
             assert bad.status_code == 422
-
             # Period comparison: Period A (empty, 0 baseline) vs Period B (2010-01-04..2010-01-10)
             cmp_resp = client.get(
                 "/api/v1/intelligence/seasonality/compare",

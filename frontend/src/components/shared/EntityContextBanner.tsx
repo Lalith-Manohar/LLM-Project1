@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Info } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { ArrowLeft, Info, X } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { RelatedModulesMenu } from '@/components/shared/RelatedModulesMenu'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { apiClient, ApiError } from '@/services/api/client'
 import type { CoreModuleDefinition } from '@/types/workspace'
 import {
+  buildClearedContextUrl,
   ENTITY_LABELS,
   type EntityType,
   type ParsedEntityContext,
@@ -32,6 +33,7 @@ function getPreviewEndpoint(entityType: EntityType, entityId: string, moduleId: 
 export function EntityContextBanner({ context, activeModule }: EntityContextBannerProps) {
   const { activeWorkspace } = useWorkspace()
   const navigate = useNavigate()
+  const location = useLocation()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<Record<string, unknown> | null>(null)
@@ -41,6 +43,10 @@ export function EntityContextBanner({ context, activeModule }: EntityContextBann
     setError(null)
   }, [context.entityType, context.entityId, activeModule.id, activeWorkspace])
 
+  const handleClearContext = () => {
+    navigate(buildClearedContextUrl(location.pathname, new URLSearchParams(location.search)))
+  }
+
   if (!context.valid || !context.entityType || !context.entityId) {
     return (
       <div
@@ -48,6 +54,14 @@ export function EntityContextBanner({ context, activeModule }: EntityContextBann
         className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
       >
         <span>Invalid or incomplete entity context in URL parameters. Showing standard module view.</span>
+        <button
+          type="button"
+          onClick={handleClearContext}
+          className="inline-flex items-center gap-1 rounded border border-amber-400 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200"
+        >
+          <X className="h-3.5 w-3.5" />
+          <span>Clear Context</span>
+        </button>
       </div>
     )
   }
@@ -90,6 +104,11 @@ export function EntityContextBanner({ context, activeModule }: EntityContextBann
           <StatusBadge variant="info">
             {ENTITY_LABELS[context.entityType]} #{context.entityId}
           </StatusBadge>
+          {context.sku && (
+            <StatusBadge variant="neutral">
+              SKU: {context.sku}
+            </StatusBadge>
+          )}
           {isPlaceholder ? (
             <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
               <Info className="h-3.5 w-3.5" />
@@ -108,7 +127,19 @@ export function EntityContextBanner({ context, activeModule }: EntityContextBann
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <RelatedModulesMenu entityType={context.entityType} entityId={context.entityId} />
+          <RelatedModulesMenu
+            entityType={context.entityType}
+            entityId={context.entityId}
+            sku={context.sku ?? (typeof preview?.stock_code === 'string' ? preview.stock_code : undefined)}
+          />
+          <button
+            type="button"
+            onClick={handleClearContext}
+            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          >
+            <X className="h-3.5 w-3.5" />
+            <span>Clear Context</span>
+          </button>
           <button
             type="button"
             onClick={handleReturn}

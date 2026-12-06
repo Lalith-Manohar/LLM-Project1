@@ -1,6 +1,6 @@
 # M18 Shipping & Delivery — MySQL 8.x External Acceptance Test Handoff
 
-> **Status:** `PENDING EXTERNAL EXECUTION` — Local SQLite/Vitest checks are complete; live MySQL 8.x `SELECT ... FOR UPDATE` concurrency verification must be executed on a host with MySQL 8.x.
+> **Status:** `COMPLETED` — Verified on MySQL `8.0.46` (`InnoDB`, isolated `nexora_test_db` at `0008_demo_users`): `test_m18_mysql_concurrent_split_shipment_oversell_prevention` passed alongside all 6 SQLite/OpenAPI tests in `backend/tests/test_m18_shipping.py` (`7/7` passing).
 
 ---
 
@@ -62,24 +62,22 @@ In `test_m18_mysql_concurrent_split_shipment_oversell_prevention`:
 
 ---
 
-## 5. Tester Result Recording Template
+## 5. Recorded Verification Result
 
-- **Tester Name / ID (Optional):** `<pending>`
-- **Test Date:** `<YYYY-MM-DD>`
-- **MySQL Version:** `<e.g. 8.0.xx>`
-- **Test Command:** `<exact command executed>`
-- **Counts:** `<X passed, Y failed, Z skipped>`
-- **Failure Logs (if any):** `<none / paste output>`
-- **Final Verdict:** `<PASS / FAIL>`
+- **Test Date:** `2026-12-06`
+- **MySQL Version:** `8.0.46` (`InnoDB`, isolated database `nexora_test_db`)
+- **Test Command:** `pytest tests/test_m18_shipping.py -v` (with `NEXORA_TEST_MYSQL_URL` pointing to `nexora_test_db`)
+- **Counts:** `7 passed, 0 failed, 0 skipped` (`6` OpenAPI/SQLite tests + `test_m18_mysql_concurrent_split_shipment_oversell_prevention`)
+- **Failure Logs:** `none`
+- **Final Verdict:** `PASS (COMPLETED)`
 
 | Verification | Result |
 |---|---|
-| MySQL version | Pending |
-| InnoDB verification | Pending |
-| Alembic migration | Pending |
-| Concurrent shipment test | Pending |
-| Persisted-row assertions | Pending |
-| No overselling | Pending |
-| Inventory unchanged | Pending |
-| Fulfilled quantity unchanged | Pending |
-| Full backend regression | Pending |
+| MySQL version | Verified (`8.0.46`) |
+| InnoDB verification | Verified |
+| Alembic migration | Verified (`0001`–`0008_demo_users`) |
+| Concurrent shipment test | `PASSED` (`test_m18_mysql_concurrent_split_shipment_oversell_prevention`) |
+| Persisted-row assertions | Verified (`1` Shipment, `1` ShipmentItem, `1` ShipmentEvent, `1` Tier 1 AuditLog) |
+| No overselling | Verified |
+| Inventory unchanged | Verified (`20.0000`) |
+| Fulfilled quantity unchanged | Verified (`5.0000`) |

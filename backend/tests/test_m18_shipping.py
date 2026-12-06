@@ -64,6 +64,7 @@ def _sqlite_m18_session_factory() -> sessionmaker[Session]:
             """CREATE TABLE packing_slips (id INTEGER PRIMARY KEY AUTOINCREMENT, shipment_id INTEGER NOT NULL, slip_number VARCHAR(64) NOT NULL UNIQUE, revision_no INTEGER NOT NULL DEFAULT 1, selected_workspace VARCHAR(32), action_source VARCHAR(16) NOT NULL DEFAULT 'UI', operator_ref VARCHAR(64), generated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(shipment_id, revision_no))""",
             """CREATE TABLE shipment_events (id INTEGER PRIMARY KEY AUTOINCREMENT, shipment_id INTEGER NOT NULL, status VARCHAR(24) NOT NULL, notes VARCHAR(255), selected_workspace VARCHAR(32), action_source VARCHAR(16) NOT NULL DEFAULT 'UI', operator_ref VARCHAR(64), event_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
             """CREATE TABLE audit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, module VARCHAR(64) NOT NULL, action VARCHAR(64) NOT NULL, entity_type VARCHAR(64) NOT NULL, entity_id VARCHAR(64) NOT NULL, outcome VARCHAR(16) NOT NULL, audit_tier VARCHAR(24) NOT NULL, idempotency_key VARCHAR(128), selected_workspace VARCHAR(32), action_source VARCHAR(16) NOT NULL, operator_ref VARCHAR(64), correlation_id VARCHAR(64), before_values JSON, after_values JSON, error_summary VARCHAR(500), timestamp DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
+            """CREATE TABLE demo_users (id INTEGER PRIMARY KEY AUTOINCREMENT, user_key VARCHAR(64) NOT NULL UNIQUE, display_name VARCHAR(120) NOT NULL, access_level VARCHAR(32) NOT NULL, assigned_workspace VARCHAR(32) NOT NULL, is_active BOOLEAN NOT NULL DEFAULT 1, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
         ):
             conn.execute(text(ddl))
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
@@ -101,6 +102,19 @@ def _setup_client_and_order(
         s.add_all([cust, prod])
         s.flush()
         s.add(Inventory(product_id=prod.id, current_quantity=Decimal("50.0000")))
+        for ukey, uname, uws in (
+            ("demo_store_manager", "Store Manager (Admin)", "store_manager"),
+            ("demo_inventory_staff", "Inventory Staff", "inventory_staff"),
+            ("demo_purchase_manager", "Purchase Manager", "purchase_manager"),
+            ("demo_finance_staff", "Finance Staff", "finance_staff"),
+        ):
+            s.execute(
+                text(
+                    "INSERT OR IGNORE INTO demo_users (user_key, display_name, access_level, assigned_workspace, is_active) "
+                    "VALUES (:k, :n, :w, :w, 1)"
+                ),
+                {"k": ukey, "n": uname, "w": uws},
+            )
         cid, pid = cust.id, prod.id
 
     def _override_get_db():
@@ -157,7 +171,10 @@ def test_m18_split_shipments_picklist_slips_labels_lifecycle_and_m05_guard():
                 "delivery_method": "Express Van",
                 "items": [{"order_item_id": oi_id, "quantity": "2"}],
             },
-            headers={"X-NEXORA-Workspace": "Inventory Staff"},
+            headers={
+                "X-NEXORA-Workspace": "Inventory Staff",
+                "X-NEXORA-Demo-User": "demo_inventory_staff",
+            },
         )
         assert s1.status_code == 201
         s1_data = s1.json()
