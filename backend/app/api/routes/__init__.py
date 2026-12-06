@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 from app.api.routes import analytics
+from app.api.routes import anomalies
 from app.api.routes import categories
 from app.api.routes import customers
 from app.api.routes import finance
@@ -41,6 +42,8 @@ api_router.include_router(purchase_orders.procurement_settings_router)
 api_router.include_router(simulator.router)
 api_router.include_router(analytics.router)
 api_router.include_router(intelligence.router)
+api_router.include_router(anomalies.anomalies_router)
+api_router.include_router(anomalies.anomaly_settings_router)
 api_router.include_router(lifecycle.intelligence_router)
 api_router.include_router(lifecycle.settings_router)
 api_router.include_router(seasonality.router)

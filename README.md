@@ -52,11 +52,20 @@ If you prefer browser-based first-time configuration, start the backend and open
 | **M04 Sales Management** | Implemented | `/api/v1/sales*` | `M04Page.tsx` |
 | **M05 Order Management** | Implemented | `/api/v1/orders*` | `M05Page.tsx` |
 | **M06 Business Intelligence** | Implemented | `/api/v1/analytics/*` | `BusinessIntelligenceView.tsx` |
-| **M08 Product Lifecycle** | Implemented | `/api/v1/lifecycle/*`, `/api/v1/settings/lifecycle` | `ProductLifecycleView.tsx` |
-| **M12 Demand Forecasting** | Implemented | `/api/v1/forecast/*` | `M12Page.tsx` |
-| **M14 Predictive Planner** | Implemented (prototype) | `/api/v1/inventory/recommend` | `M14Page.tsx` |
-| **M09 / SYS-02** | Backend Foundation | Internal services (`inventory_foundation.py`, `audit_service.py`) | Hidden until UI routes exist |
-| **M07, M10, M11, M13, M15–M18** | Planned | — | Hidden from navigation |
+| **M07 Seasonal Demand** | Implemented | `/api/v1/intelligence/seasonality/*` | `M07Page.tsx` |
+| **M08 Product Lifecycle** | Implemented | `/api/v1/intelligence/lifecycle/*`, `/api/v1/settings/lifecycle` | `M08Page.tsx` |
+| **M09 Inventory Control** | Implemented | `/api/v1/inventory/*` | `M09Page.tsx` |
+| **M10 Stock Movement** | Implemented | `/api/v1/inventory/movements*` | `M10Page.tsx` |
+| **M11 Purchase Planning** | Implemented | `/api/v1/purchase-orders*`, `/api/v1/simulator*` | `M11Page.tsx` |
+| **M12 Demand Forecasting** | Partial | `/api/v1/forecast/*` | `M12Page.tsx` |
+| **M13 Price & Revenue** | Implemented | `/api/v1/intelligence/price-*`, `/api/v1/intelligence/revenue-contribution` | `M13Page.tsx` |
+| **M14 Predictive Planner** | Partial | `/api/v1/planner/*`, `/api/v1/inventory/recommend` | `M14Page.tsx` |
+| **M15 Anomaly Detection** | Not Developed | — | `M15Page.tsx` (`<ModulePlaceholder />`) |
+| **M16 Return Intelligence** | Implemented | `/api/v1/returns*`, `/api/v1/intelligence/returns/*` | `M16Page.tsx` |
+| **M17 Billing & Finance** | Implemented | `/api/v1/invoices*`, `/api/v1/credit-notes*`, `/api/v1/refunds*`, `/api/v1/finance/*` | `M17Page.tsx` |
+| **M18 Shipping & Delivery** | Implemented | `/api/v1/shipping/*` | `M18Page.tsx` |
+| **SYS-01 / SYS-02** | Implemented | Workspace context & Tier 1/2 Audit (`audit_service.py`) | Workspace Switcher |
+| **SYS-03 / SYS-04** | Partial | `Alert` ORM & per-module exports (unified `/alerts` & `/reports` pending) | Header Bell / Local Exports |
 
 ---
 

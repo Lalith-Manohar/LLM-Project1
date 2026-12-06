@@ -156,7 +156,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 4 — AI & Predictive Intelligence',
     description: 'Hybrid statistical and deterministic alerts across demand, returns, stock, and POs.',
     visibleIn: ['store_manager', 'inventory_staff', 'purchase_manager', 'finance_staff'],
-    status: 'placeholder',
+    status: 'completed',
   },
   {
     id: 'M16',

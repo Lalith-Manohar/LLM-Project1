@@ -240,7 +240,7 @@ Every legacy identifier from historical `8dcbfd4:docs/FEATURES_STATUS.md` (`58` 
 - **Module Purpose:** Captures vendor identities, contact channels, physical addresses, fallback `lead_time_days`, and explicit many-to-many `supplier_products` mappings (`DDR-07`, `DDR-01`) absent from the UCI dataset.
 - **Primary Workspace Responsibilities:** `Store Manager (Admin)` and `Purchase Manager` manage full Supplier CRUD and lead times; `Inventory Staff` views vendor lead times as reference; `Finance Staff` is not a primary consumer.
 - **Dependencies:** Upstream: none. Downstream: feeds `M11 Purchase Planning Simulator` and `M14 Predictive Planner` (`lead_time_days`, active suppliers).
-- **Module-Level Status:** `PLANNED` (`0` Implemented, `0` Partially Implemented, `10` Planned)
+- **Module-Level Status:** `IMPLEMENTED` (`10` Implemented, `0` Partially Implemented, `0` Planned — SQLite & Vitest verified; MySQL & browser E2E pending)
 
 | Feature ID | Feature Name | Description / Expected Behaviour | Status | Workspace | Relevant Files | Relevant Endpoints | DB Tables | Testing Status | Notes / Limitations |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -290,7 +290,7 @@ Every legacy identifier from historical `8dcbfd4:docs/FEATURES_STATUS.md` (`58` 
 - **Module Purpose:** Manages finalized commercial sales transactions (`transactions` / `transaction_items`), maintaining strict accounting separation between operational realized sales, UCI historical baseline data, `'C'`-prefix cancellations, and negative returns. Explicitly distinct from pre-fulfillment Customer Orders (`M05`).
 - **Primary Workspace Responsibilities:** `Store Manager (Admin)` manages full sales visibility and traceable reversals; `Finance Staff` reviews sales streams for billing/credit reconciliation; `Inventory Staff` and `Purchase Manager` see movement references/aggregates indirectly.
 - **Dependencies:** Upstream: `M01`, `M03`, `M05 Order Management`. Downstream: `M06 Business Intelligence`, `M12 Demand Forecasting` (`DDR-06`), `M16 Return Intelligence`, `M17 Billing & Finance`.
-- **Module-Level Status:** `PLANNED` (`0` Implemented, `0` Partially Implemented, `11` Planned)
+- **Module-Level Status:** `IMPLEMENTED` (`11` Implemented, `0` Partially Implemented, `0` Planned — SQLite & Vitest verified; MySQL & browser E2E pending)
 
 | Feature ID | Feature Name | Description / Expected Behaviour | Status | Workspace | Relevant Files | Relevant Endpoints | DB Tables | Testing Status | Notes / Limitations |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -315,7 +315,7 @@ Every legacy identifier from historical `8dcbfd4:docs/FEATURES_STATUS.md` (`58` 
 - **Module Purpose:** Controls the full customer/B2B order pipeline (`draft`/`pending` → `confirmed` [`Reserved Stock` per `DDR-03` & B2B confirmed demand per `DDR-06`] → `partially_fulfilled` → `fulfilled`, or `cancelled`). Enforces idempotent partial/full stock deduction only for quantities actually fulfilled (`DDR-05`) under `DDR-10` Tier 1 fail-closed auditing.
 - **Primary Workspace Responsibilities:** `Store Manager (Admin)` performs full creation, editing, confirmation, fulfillment, and cancellation; `Inventory Staff` views confirmed/pick-ready orders; `Finance Staff` views fulfilled/partially fulfilled orders awaiting/linked to billing.
 - **Dependencies:** Upstream: `M01`, `M03`, `M09`. Downstream: `M04`, `M09`, `M10`, `M12` (`DDR-06`), `M16`, `M17`, `M18`, `SYS-03`.
-- **Module-Level Status:** `PLANNED` (`0` Implemented, `0` Partially Implemented, `13` Planned)
+- **Module-Level Status:** `IMPLEMENTED` (`13` Implemented, `0` Partially Implemented, `0` Planned — SQLite & Vitest verified; MySQL & browser E2E pending)
 
 | Feature ID | Feature Name | Description / Expected Behaviour | Status | Workspace | Relevant Files | Relevant Endpoints | DB Tables | Testing Status | Notes / Limitations |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -366,7 +366,7 @@ Every legacy identifier from historical `8dcbfd4:docs/FEATURES_STATUS.md` (`58` 
 - **Module Purpose:** Visualizes historical monthly and weekday demand concentrations to assist seasonal stock preparation while explicitly avoiding deterministic future guarantees.
 - **Primary Workspace Responsibilities:** `Store Manager (Admin)` accesses full calendar; `Purchase Manager` and `Inventory Staff` consult patterns for seasonal buffer planning.
 - **Dependencies:** Upstream: `M01`, `M04`. Downstream: informs `M11` planning context and `SYS-04` exports.
-- **Module-Level Status:** `PARTIALLY IMPLEMENTED` (`0` Implemented, `7` Partially Implemented — Backend Complete, Frontend Pending, `0` Planned)
+- **Module-Level Status:** `IMPLEMENTED` (`7` Implemented, `0` Partially Implemented, `0` Planned — UCI + Operational verified; MySQL & browser E2E pending)
 
 | Feature ID | Feature Name | Description / Expected Behaviour | Status | Workspace | Relevant Files | Relevant Endpoints | DB Tables | Testing Status | Notes / Limitations |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -385,7 +385,7 @@ Every legacy identifier from historical `8dcbfd4:docs/FEATURES_STATUS.md` (`58` 
 - **Module Purpose:** Classifies SKUs across five standardized lifecycle stages (`Introduction`, `Growth`, `Maturity`, `Decline`, `Discontinued`) (`DDR-08`) using rolling sales velocity, order frequency, and SKU age with anti-flicker hysteresis, while surfacing stagnant inventory without auto-discontinuation.
 - **Primary Workspace Responsibilities:** `Store Manager (Admin)` views lifecycle distributions, executes bounded config/reset edits (UI governance equivalent of Operations Lead config scope) & authorizes manual `Discontinued` transitions; `Inventory Staff` monitors dead stock; `Purchase Manager` checks lifecycle prior to ordering.
 - **Dependencies:** Upstream: `M01`, `M04`, `M09`. Downstream: `SYS-03 Smart Alerts`, `M11`, `SYS-02`, `SYS-04`. Governed by `DDR-08`, `DDR-10`.
-- **Module-Level Status:** `PLANNED` (`0` Implemented, `0` Partially Implemented, `9` Planned)
+- **Module-Level Status:** `IMPLEMENTED` (`9` Implemented, `0` Partially Implemented, `0` Planned — SQLite & Vitest verified; MySQL & browser E2E pending)
 
 | Feature ID | Feature Name | Description / Expected Behaviour | Status | Workspace | Relevant Files | Relevant Endpoints | DB Tables | Testing Status | Notes / Limitations |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -408,7 +408,7 @@ Every legacy identifier from historical `8dcbfd4:docs/FEATURES_STATUS.md` (`58` 
 - **Module Purpose:** Maintains authoritative warehouse stock balances (`Physical Stock` = `current_quantity`, `Reserved Stock` = `reserved_quantity`, derived `Available Stock`, separate `Incoming Stock`, and `Projected Available Stock` per `DDR-03` & `DDR-02`), `minimum_stock`, and `safety_factor` in MySQL, strictly guarding against negative stock and passing all physical quantity mutations through `M10` under `DDR-10` Tier 1 auditing.
 - **Primary Workspace Responsibilities:** `Inventory Staff` and `Store Manager (Admin)` manage stock counts, manual adjustments, and threshold alerts; `Purchase Manager` inspects `Available` & `Incoming` stock separately.
 - **Dependencies:** Upstream: `M01` (onboarding), `M05` (reservations & partial/full fulfillment deductions), `M11` (incoming PO tracking & receipts), `M16` (returns restock). Downstream: `M10`, `M14`, `SYS-03`, `M06`, `SYS-04`.
-- **Module-Level Status:** `PLANNED` (`0` Implemented, `0` Partially Implemented, `10` Planned)
+- **Module-Level Status:** `IMPLEMENTED` (`10` Implemented, `0` Partially Implemented, `0` Planned — SQLite & Vitest verified; MySQL & browser E2E pending)
 
 | Feature ID | Feature Name | Description / Expected Behaviour | Status | Workspace | Relevant Files | Relevant Endpoints | DB Tables | Testing Status | Notes / Limitations |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -430,7 +430,7 @@ Every legacy identifier from historical `8dcbfd4:docs/FEATURES_STATUS.md` (`58` 
 - **Module Purpose:** Append-only transactional ledger establishing unit-for-unit physical stock accountability (`opening + sum(deltas) == current_quantity`). **Not an editable CRUD table.**
 - **Primary Workspace Responsibilities:** `Store Manager (Admin)` and `Inventory Staff` audit full movement timelines; `Purchase Manager` filters `purchase_receipt` entries; `Finance Staff` reviews `return_restock`/`damaged`/`sale_fulfillment` audit refs.
 - **Dependencies:** Invoked exclusively inside atomic DB transactions from `M05` (`sale_fulfillment`), `M09` (`adjustment`/`damaged`), `M11` (`purchase_receipt`), `M16` (`return_restock`). Downstream: `M06`, `M15`, `SYS-02`, `SYS-04`.
-- **Module-Level Status:** `PLANNED` (`0` Implemented, `0` Partially Implemented, `10` Planned)
+- **Module-Level Status:** `IMPLEMENTED` (`10` Implemented, `0` Partially Implemented, `0` Planned — SQLite & Vitest verified; MySQL & browser E2E pending)
 
 | Feature ID | Feature Name | Description / Expected Behaviour | Status | Workspace | Relevant Files | Relevant Endpoints | DB Tables | Testing Status | Notes / Limitations |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -452,7 +452,7 @@ Every legacy identifier from historical `8dcbfd4:docs/FEATURES_STATUS.md` (`58` 
 - **Module Purpose:** Separates non-binding "what-if" procurement exploration (**Simulation**) from governed dual-control Purchase Order lifecycles (**Draft → Submitted → Tier 1 / Tier 2 Escalated Approval or Rejection → Partially / Fully Received**). Ensures unapproved simulations change zero stock, only `approved`/`partially_received` POs enter `Incoming Stock` (`DDR-02`), and human review without auto-dispatch is always preserved (`EXCL-03`, `DDR-09`).
 - **Primary Workspace Responsibilities:** `Purchase Manager` runs simulations, manages PO drafts/submissions, approves routine POs `<= Tier 1 Spending Limit` (non-escalated), and logs receipts; `Store Manager (Admin)` receives Tier 1 oversight digests, approves/rejects POs above limit or flagged by anti-split/anomaly escalations, and configures Tier 1 limits/windows (`DDR-09`); `Inventory Staff` views expected incoming deliveries and verifies receipts.
 - **Dependencies:** Upstream: `M02` (`supplier_products`), `M09`, `M12`, `M14`, `M15` (`DDR-08`). Downstream: `M09` & `M10`, `SYS-02` (`DDR-10`), `SYS-03`, `SYS-04`. Governed by `DDR-01`, `DDR-02`, `DDR-03`, `DDR-07`, `DDR-09`, `DDR-10`.
-- **Module-Level Status:** `PLANNED` (`0` Implemented, `0` Partially Implemented, `18` Planned)
+- **Module-Level Status:** `IMPLEMENTED` (`18` Implemented, `0` Partially Implemented, `0` Planned — SQLite & Vitest verified; MySQL & browser E2E pending)
 
 | Feature ID | Feature Name | Description / Expected Behaviour | Status | Workspace | Relevant Files | Relevant Endpoints | DB Tables | Testing Status | Notes / Limitations |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -603,7 +603,7 @@ Every legacy identifier from historical `8dcbfd4:docs/FEATURES_STATUS.md` (`58` 
 - **Module Purpose:** Handles operational customer returns linked to original sales/orders/invoices, strictly caps returns at originally purchased quantities, routes physical goods to `return_restock` or `damaged` disposition, triggers credit notes (`M17`), and exposes return/cancellation rate intelligence without conflating UCI `'C'` cancellations with non-`'C'` returns.
 - **Primary Workspace Responsibilities:** `Store Manager (Admin)` manages full returns & analytics; `Finance Staff` handles refund/credit note linkage & return summaries; `Inventory Staff` verifies physical `restock` vs. `damaged` outcomes.
 - **Dependencies:** Upstream: `M04`, `M05`, `M17`. Downstream: `M09`, `M10`, `M12` (`demand_adjustments` per `DDR-06`), `M17`, `M15`, `M06`. Governed by `DDR-06`, `DDR-10`.
-- **Module-Level Status:** `PLANNED` (`0` Implemented, `0` Partially Implemented, `14` Planned)
+- **Module-Level Status:** `IMPLEMENTED` (`14` Implemented, `0` Partially Implemented, `0` Planned — SQLite & Vitest verified; MySQL & browser E2E pending)
 
 | Feature ID | Feature Name | Description / Expected Behaviour | Status | Workspace | Relevant Files | Relevant Endpoints | DB Tables | Testing Status | Notes / Limitations |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -629,7 +629,7 @@ Every legacy identifier from historical `8dcbfd4:docs/FEATURES_STATUS.md` (`58` 
 - **Module Purpose:** Manages `DECIMAL`-exact operational customer invoices in default **`INR`** currency (`DDR-04`), centrally configurable Store Manager taxes preserving historical applied rates, manual payment tracking, credit notes, and revenue reconciliation inside **DDR-10 Tier 1 fail-closed** transactions while excluding statutory e-way/tax-portal filing (`EXCL-01`) or live gateways.
 - **Primary Workspace Responsibilities:** `Finance Staff` runs billing, payments, credit notes, and reconciliation; `Store Manager (Admin)` oversees finance and configures centralized `INR`/tax settings (`DDR-04`); other workspaces do not manage finance ledgers.
 - **Dependencies:** Upstream: `M01`, `M03`, `M04`, `M05`, `M16`. Downstream: `M18`, `M06`, `SYS-02`, `SYS-04`. Subject to `DDR-04`.
-- **Module-Level Status:** `PLANNED` (`0` Implemented, `0` Partially Implemented, `14` Planned)
+- **Module-Level Status:** `IMPLEMENTED` (`14` Implemented, `0` Partially Implemented, `0` Planned — SQLite & Vitest verified; MySQL & browser E2E pending)
 
 | Feature ID | Feature Name | Description / Expected Behaviour | Status | Workspace | Relevant Files | Relevant Endpoints | DB Tables | Testing Status | Notes / Limitations |
 | :--- | :--- | :--- | :---: | :--- | :--- | :--- | :--- | :--- | :--- |

@@ -6,6 +6,46 @@ This document maintains an active registry of known technical issues, architectu
 
 ## Active Issues
 
+### AUDIT-KI-01: M15 Anomaly Detection Not Implemented
+- **Issue ID:** `AUDIT-KI-01`
+- **Module:** `M15` — Anomaly Detection
+- **Description:** `AnomalyEvent` ORM model exists in `backend/app/models/monitoring.py`, but no `anomaly_service.py`, no `/api/v1/intelligence/anomalies` route, and no functional `M15Page.tsx` exist (`M15Page.tsx` renders `<ModulePlaceholder />`).
+- **Status:** Open — Not Developed
+
+---
+
+### AUDIT-KI-02: SYS-03 Smart Alerts Backend Not Implemented
+- **Issue ID:** `AUDIT-KI-02`
+- **Module:** `SYS-03` — Smart Alerts
+- **Description:** `Alert` ORM model exists in `backend/app/models/monitoring.py` and a notification bell exists in the frontend header, but no `alert_service.py` or `/api/v1/alerts` API exists.
+- **Status:** Open — Partially Developed
+
+---
+
+### AUDIT-KI-03: M12 & M14 Live MySQL Persistence Incomplete
+- **Issue ID:** `AUDIT-KI-03`
+- **Module:** `M12` — Demand Forecasting, `M14` — Predictive Planner
+- **Description:** Core ML inference and isolated/stateless planner routes exist, but full database-backed B2B demand persistence (`M12`) and live MySQL portfolio persistence (`M14`) remain incomplete.
+- **Status:** Open — Partially Developed
+
+---
+
+### AUDIT-KI-04: SYS-04 Unified Reporting Backend Not Implemented
+- **Issue ID:** `AUDIT-KI-04`
+- **Module:** `SYS-04` — Reports & Export
+- **Description:** Individual modules (e.g. M17, M18) provide local print/export views, but no unified `/api/v1/reports` backend service or cross-module export hub exists.
+- **Status:** Open — Partially Developed
+
+---
+
+### AUDIT-KI-05: Full Audit Regression Failures Require Investigation
+- **Issue ID:** `AUDIT-KI-05`
+- **Module:** Cross-Module QA (`906510a2`)
+- **Description:** Full-repo audit runs reported: Backend `pytest` `314 passed, 13 failed, 1 skipped, 50 errors` (50 errors occurred when running from repo root due to relative `ml\models` path lookup and MySQL `nexora_test_db` not targeted); Frontend `vitest` `15/18` files passed (`63/66` tests passed, including outdated `navigation-consolidation.test.tsx` M16/M17 placeholder assertions); TypeScript `tsc --noEmit` passed. Live MySQL and browser E2E remain pending.
+- **Status:** Open — Verification Pending
+
+---
+
 ### M13-KI-01: Live MySQL Integration Not Verified
 - **Issue ID:** `M13-KI-01`
 - **Module:** `M13` — Price & Revenue Intelligence
