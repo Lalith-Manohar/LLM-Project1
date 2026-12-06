@@ -2,10 +2,10 @@
 
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.provenance import normalize_workspace_header
+from app.core.provenance import RequestProvenance, get_request_provenance
 from app.db.session import get_db
 from app.schemas.supplier import (
     PaginatedSupplierResponse,
@@ -67,13 +67,14 @@ def get_supplier(supplier_id: int, db: Session = Depends(get_db)):
 @router.post("", response_model=SupplierResponse, status_code=status.HTTP_201_CREATED)
 def create_supplier(
     payload: SupplierCreate,
-    x_nexora_workspace: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
     try:
         with db.begin():
-            return supplier_service.create_supplier(db, payload, workspace=ws)
+            return supplier_service.create_supplier(
+                db, payload, workspace=provenance.selected_workspace
+            )
     except (SupplierNotFoundError, SupplierConflictError) as exc:
         raise _handle_err(exc) from exc
 
@@ -82,13 +83,14 @@ def create_supplier(
 def update_supplier(
     supplier_id: int,
     payload: SupplierUpdate,
-    x_nexora_workspace: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
     try:
         with db.begin():
-            return supplier_service.update_supplier(db, supplier_id, payload, workspace=ws)
+            return supplier_service.update_supplier(
+                db, supplier_id, payload, workspace=provenance.selected_workspace
+            )
     except (SupplierNotFoundError, SupplierConflictError) as exc:
         raise _handle_err(exc) from exc
 
@@ -97,14 +99,17 @@ def update_supplier(
 def update_supplier_status(
     supplier_id: int,
     payload: SupplierStatusUpdate,
-    x_nexora_workspace: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
     try:
         with db.begin():
             return supplier_service.set_supplier_status(
-                db, supplier_id, is_active=payload.is_active, workspace=ws, operator_ref=payload.operator_ref
+                db,
+                supplier_id,
+                is_active=payload.is_active,
+                workspace=provenance.selected_workspace,
+                operator_ref=payload.operator_ref,
             )
     except (SupplierNotFoundError, SupplierConflictError) as exc:
         raise _handle_err(exc) from exc
@@ -126,13 +131,14 @@ def list_supplier_products(
 def create_supplier_product(
     supplier_id: int,
     payload: SupplierProductCreate,
-    x_nexora_workspace: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
     try:
         with db.begin():
-            return supplier_service.create_supplier_product(db, supplier_id, payload, workspace=ws)
+            return supplier_service.create_supplier_product(
+                db, supplier_id, payload, workspace=provenance.selected_workspace
+            )
     except (SupplierNotFoundError, SupplierConflictError) as exc:
         raise _handle_err(exc) from exc
 
@@ -142,13 +148,14 @@ def update_supplier_product(
     supplier_id: int,
     mapping_id: int,
     payload: SupplierProductUpdate,
-    x_nexora_workspace: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
     try:
         with db.begin():
-            return supplier_service.update_supplier_product(db, supplier_id, mapping_id, payload, workspace=ws)
+            return supplier_service.update_supplier_product(
+                db, supplier_id, mapping_id, payload, workspace=provenance.selected_workspace
+            )
     except (SupplierNotFoundError, SupplierConflictError) as exc:
         raise _handle_err(exc) from exc
 
@@ -158,10 +165,9 @@ def update_supplier_product_status(
     supplier_id: int,
     mapping_id: int,
     payload: SupplierProductStatusUpdate,
-    x_nexora_workspace: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
     try:
         with db.begin():
             return supplier_service.set_supplier_product_status(
@@ -169,7 +175,7 @@ def update_supplier_product_status(
                 supplier_id,
                 mapping_id,
                 is_active=payload.is_active,
-                workspace=ws,
+                workspace=provenance.selected_workspace,
                 operator_ref=payload.operator_ref,
             )
     except (SupplierNotFoundError, SupplierConflictError) as exc:

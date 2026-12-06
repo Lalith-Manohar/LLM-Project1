@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -15,22 +15,70 @@ if str(backend_dir) not in sys.path:
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
-from app.models.audit import AuditLog
+from app.models.audit import AuditLog, AuditOutbox
+from app.models.category import Category
+from app.models.customer import Customer
 from app.models.demo_user import DemoUser
+from app.models.finance import CreditNote, Invoice, InvoiceItem, Payment, Refund
+from app.models.inventory import Inventory
+from app.models.monitoring import Alert, AnomalyEvent
+from app.models.order import Order, OrderFulfillment, OrderItem
+from app.models.product import Product
+from app.models.purchase_order import PurchaseOrder, PurchaseOrderItem
+from app.models.returns import Return
+from app.models.shipping import PackingSlip, Shipment
+from app.models.supplier import Supplier
+from app.models.supplier_product import SupplierProduct
+from app.models.transaction import Transaction, TransactionItem
 
 TEST_TABLES = [DemoUser.__table__, AuditLog.__table__]
+DOMAIN_TEST_TABLES = [
+    DemoUser.__table__,
+    AuditLog.__table__,
+    AuditOutbox.__table__,
+    Category.__table__,
+    Product.__table__,
+    Inventory.__table__,
+    Supplier.__table__,
+    SupplierProduct.__table__,
+    Customer.__table__,
+    Order.__table__,
+    OrderItem.__table__,
+    OrderFulfillment.__table__,
+    Transaction.__table__,
+    TransactionItem.__table__,
+    PurchaseOrder.__table__,
+    PurchaseOrderItem.__table__,
+    Return.__table__,
+    Invoice.__table__,
+    InvoiceItem.__table__,
+    Payment.__table__,
+    CreditNote.__table__,
+    Refund.__table__,
+    Shipment.__table__,
+    PackingSlip.__table__,
+    Alert.__table__,
+    AnomalyEvent.__table__,
+]
 
 
-def _make_session():
+def _make_session(tables=TEST_TABLES):
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+    event.listen(
+        engine,
+        "connect",
+        lambda dbapi_conn, _rec: dbapi_conn.create_function(
+            "IF", 3, lambda cond, t_val, f_val: t_val if cond else f_val, deterministic=True
+        ),
+    )
     from sqlalchemy import Integer, text as sa_text
     from sqlalchemy.schema import DefaultClause
 
-    for tbl in TEST_TABLES:
+    for tbl in tables:
         for col in tbl.columns:
             if col.primary_key and col.autoincrement:
                 col.type = Integer()
@@ -38,7 +86,7 @@ def _make_session():
                 txt = str(getattr(col.server_default, "arg", ""))
                 if "CURRENT_TIMESTAMP" in txt or "ON UPDATE" in txt:
                     col.server_default = DefaultClause(sa_text("CURRENT_TIMESTAMP"))
-    Base.metadata.create_all(bind=engine, tables=TEST_TABLES)
+    Base.metadata.create_all(bind=engine, tables=tables)
     return sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 
@@ -163,16 +211,7 @@ def test_demo_user_crud_authz_last_admin_guard_and_sys02_audit():
         app.dependency_overrides.clear()
 
 
-def test_seven_hardened_routes_enforce_demo_user_and_reject_bypass():
-    SessionLocal = _make_session()
-
-    def override_get_db():
-        db = SessionLocal()
-        try:
-            yield db
-        finally:
-            db.close()
-
+def _seed_authz_users(SessionLocal) -> None:
     with SessionLocal() as db:
         db.add_all([
             DemoUser(
@@ -199,20 +238,33 @@ def test_seven_hardened_routes_enforce_demo_user_and_reject_bypass():
         ])
         db.commit()
 
+
+def test_seven_hardened_routes_enforce_demo_user_and_reject_bypass():
+    SessionLocal = _make_session(DOMAIN_TEST_TABLES)
+
+    def override_get_db():
+        db = SessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    _seed_authz_users(SessionLocal)
+
     app.dependency_overrides[get_db] = override_get_db
     try:
         client = TestClient(app)
         protected_routes = [
-            ("GET", "/api/v1/alerts", None),
-            ("GET", "/api/v1/intelligence/anomalies", None),
-            ("GET", "/api/v1/invoices", None),
-            ("GET", "/api/v1/inventory", None),
-            ("GET", "/api/v1/purchase-orders", None),
-            ("GET", "/api/v1/returns", None),
-            ("POST", "/api/v1/simulator/calculate", {"product_id": 1}),
+            ("GET", "/api/v1/alerts", None, 200),
+            ("GET", "/api/v1/intelligence/anomalies", None, 200),
+            ("GET", "/api/v1/invoices", None, 200),
+            ("GET", "/api/v1/inventory", None, 200),
+            ("GET", "/api/v1/purchase-orders", None, 200),
+            ("GET", "/api/v1/returns", None, 200),
+            ("POST", "/api/v1/simulator/calculate", {"product_id": 99999}, 404),
         ]
 
-        for method, path, body in protected_routes:
+        for method, path, body, _expected_ok in protected_routes:
             # 1. Missing X-NEXORA-Demo-User -> 403
             r_missing = client.request(
                 method, path, json=body, headers={"X-NEXORA-Workspace": "store_manager"}
@@ -260,10 +312,9 @@ def test_seven_hardened_routes_enforce_demo_user_and_reject_bypass():
         )
         assert r_forbid_mut.status_code == 403
 
-        # 6. Positive check: valid active demo user with matching workspace passes provenance authz (not 403)
-        non_raising_client = TestClient(app, raise_server_exceptions=False)
-        for method, path, body in protected_routes:
-            r_valid = non_raising_client.request(
+        # 6. Positive check: valid active demo user reaches expected downstream endpoint response
+        for method, path, body, expected_status in protected_routes:
+            r_valid = client.request(
                 method,
                 path,
                 json=body,
@@ -272,6 +323,156 @@ def test_seven_hardened_routes_enforce_demo_user_and_reject_bypass():
                     "X-NEXORA-Demo-User": "demo_store_manager",
                 },
             )
-            assert r_valid.status_code != 403, f"{path} rejected valid active demo user"
+            assert r_valid.status_code == expected_status, (
+                f"{path} expected {expected_status}, got {r_valid.status_code}: {r_valid.text}"
+            )
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_four_newly_hardened_routes_enforce_demo_user_and_reject_bypass():
+    SessionLocal = _make_session(DOMAIN_TEST_TABLES)
+
+    def override_get_db():
+        db = SessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    _seed_authz_users(SessionLocal)
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        client = TestClient(app)
+        protected_routes = [
+            ("POST", "/api/v1/categories", {"name": "Hardened Cat", "description": "Authz"}, 201),
+            ("POST", "/api/v1/suppliers", {"supplier_name": "Hardened Vendor", "lead_time_days": 5}, 201),
+            (
+                "POST",
+                "/api/v1/sales",
+                {
+                    "customer_id": 99999,
+                    "items": [{"product_id": 99999, "quantity": "1", "unit_price": "10.00"}],
+                },
+                404,
+            ),
+            (
+                "POST",
+                "/api/v1/shipping",
+                {"order_id": 99999, "items": [{"order_item_id": 99999, "quantity": "1"}]},
+                404,
+            ),
+        ]
+
+        for method, path, body, _expected_ok in protected_routes:
+            assert (
+                client.request(
+                    method, path, json=body, headers={"X-NEXORA-Workspace": "store_manager"}
+                ).status_code
+                == 403
+            ), f"{path} allowed missing demo user"
+            assert (
+                client.request(
+                    method,
+                    path,
+                    json=body,
+                    headers={"X-NEXORA-Workspace": "store_manager", "X-NEXORA-Demo-User": "unknown_user"},
+                ).status_code
+                == 403
+            ), f"{path} allowed unknown demo user"
+            assert (
+                client.request(
+                    method,
+                    path,
+                    json=body,
+                    headers={"X-NEXORA-Workspace": "finance_staff", "X-NEXORA-Demo-User": "demo_inactive"},
+                ).status_code
+                == 403
+            ), f"{path} allowed inactive demo user"
+            assert (
+                client.request(
+                    method,
+                    path,
+                    json=body,
+                    headers={
+                        "X-NEXORA-Workspace": "store_manager",
+                        "X-NEXORA-Demo-User": "demo_inventory_staff",
+                    },
+                ).status_code
+                == 403
+            ), f"{path} allowed spoofed workspace"
+
+        sm_headers = {
+            "X-NEXORA-Workspace": "store_manager",
+            "X-NEXORA-Demo-User": "demo_store_manager",
+        }
+
+        # Positive checks on all 4 newly hardened modules
+        cat_create = client.post(
+            "/api/v1/categories",
+            json={"name": "Hardened Cat", "description": "Authz"},
+            headers=sm_headers,
+        )
+        assert cat_create.status_code == 201
+        cat_id = cat_create.json()["id"]
+        assert (
+            client.put(
+                f"/api/v1/categories/{cat_id}",
+                json={"name": "Hardened Cat Updated", "description": "Authz"},
+                headers=sm_headers,
+            ).status_code
+            == 200
+        )
+        assert (
+            client.patch(
+                f"/api/v1/categories/{cat_id}/status",
+                json={"is_active": False},
+                headers=sm_headers,
+            ).status_code
+            == 200
+        )
+
+        sup_create = client.post(
+            "/api/v1/suppliers",
+            json={"supplier_name": "Hardened Vendor", "lead_time_days": 5},
+            headers=sm_headers,
+        )
+        assert sup_create.status_code == 201
+        sup_id = sup_create.json()["id"]
+        assert (
+            client.put(
+                f"/api/v1/suppliers/{sup_id}",
+                json={"supplier_name": "Hardened Vendor Updated", "lead_time_days": 7},
+                headers=sm_headers,
+            ).status_code
+            == 200
+        )
+        assert (
+            client.patch(
+                f"/api/v1/suppliers/{sup_id}/status",
+                json={"is_active": False},
+                headers=sm_headers,
+            ).status_code
+            == 200
+        )
+
+        # Sales & Shipping reach service layer inside `with db.begin():` -> 404 on missing FK
+        sale_resp = client.post(
+            "/api/v1/sales",
+            json={
+                "customer_id": 99999,
+                "items": [{"product_id": 99999, "quantity": "1", "unit_price": "10.00"}],
+            },
+            headers=sm_headers,
+        )
+        assert sale_resp.status_code == 404
+
+        ship_resp = client.post(
+            "/api/v1/shipping",
+            json={"order_id": 99999, "items": [{"order_item_id": 99999, "quantity": "1"}]},
+            headers=sm_headers,
+        )
+        assert ship_resp.status_code == 404
     finally:
         app.dependency_overrides.clear()

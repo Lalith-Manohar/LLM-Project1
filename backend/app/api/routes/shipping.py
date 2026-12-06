@@ -2,10 +2,10 @@
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.provenance import normalize_correlation_id, normalize_workspace_header
+from app.core.provenance import RequestProvenance, get_request_provenance
 from app.db.session import get_db
 from app.schemas.shipping import (
     DispatchLabelResponse,
@@ -84,16 +84,16 @@ def list_shipments(
 @router.post("", response_model=ShipmentResponse, status_code=status.HTTP_201_CREATED)
 def create_shipment(
     payload: ShipmentCreate,
-    x_nexora_workspace: Optional[str] = Header(default=None),
-    x_correlation_id: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
-    corr_id = normalize_correlation_id(x_correlation_id)
     try:
         with db.begin():
             return shipping_service.create_shipment(
-                db, payload, workspace=ws, correlation_id=corr_id
+                db,
+                payload,
+                workspace=provenance.selected_workspace,
+                correlation_id=provenance.correlation_id,
             )
     except (ShippingNotFoundError, ShippingConflictError, ShippingValidationError) as exc:
         raise _handle_err(exc) from exc
@@ -115,16 +115,17 @@ def get_shipment(shipment_id: int, db: Session = Depends(get_db)):
 def generate_packing_slip(
     shipment_id: int,
     payload: Optional[PackingSlipCreate] = None,
-    x_nexora_workspace: Optional[str] = Header(default=None),
-    x_correlation_id: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
-    corr_id = normalize_correlation_id(x_correlation_id)
     try:
         with db.begin():
             return shipping_service.generate_packing_slip(
-                db, shipment_id, payload, workspace=ws, correlation_id=corr_id
+                db,
+                shipment_id,
+                payload,
+                workspace=provenance.selected_workspace,
+                correlation_id=provenance.correlation_id,
             )
     except (ShippingNotFoundError, ShippingConflictError, ShippingValidationError) as exc:
         raise _handle_err(exc) from exc
@@ -142,16 +143,17 @@ def get_dispatch_label(shipment_id: int, db: Session = Depends(get_db)):
 def update_shipment_status(
     shipment_id: int,
     payload: ShipmentStatusUpdate,
-    x_nexora_workspace: Optional[str] = Header(default=None),
-    x_correlation_id: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
-    corr_id = normalize_correlation_id(x_correlation_id)
     try:
         with db.begin():
             return shipping_service.update_shipment_status(
-                db, shipment_id, payload, workspace=ws, correlation_id=corr_id
+                db,
+                shipment_id,
+                payload,
+                workspace=provenance.selected_workspace,
+                correlation_id=provenance.correlation_id,
             )
     except (ShippingNotFoundError, ShippingConflictError, ShippingValidationError) as exc:
         raise _handle_err(exc) from exc

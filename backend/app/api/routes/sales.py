@@ -3,10 +3,10 @@
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.provenance import normalize_workspace_header
+from app.core.provenance import RequestProvenance, get_request_provenance
 from app.db.session import get_db
 from app.schemas.sale import (
     PaginatedSaleResponse,
@@ -77,13 +77,14 @@ def get_sale(sale_id: int, db: Session = Depends(get_db)):
 @router.post("", response_model=SaleResponse, status_code=status.HTTP_201_CREATED)
 def create_sale(
     payload: SaleCreate,
-    x_nexora_workspace: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
     try:
         with db.begin():
-            return sales_service.create_direct_sale(db, payload, workspace=ws)
+            return sales_service.create_direct_sale(
+                db, payload, workspace=provenance.selected_workspace
+            )
     except (SaleNotFoundError, SaleConflictError, SaleValidationError) as exc:
         raise _handle_err(exc) from exc
 
@@ -92,14 +93,17 @@ def create_sale(
 def reverse_sale(
     sale_id: int,
     payload: SaleReverseRequest,
-    x_nexora_workspace: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
     try:
         with db.begin():
             return sales_service.reverse_sale(
-                db, sale_id, reason=payload.reason, workspace=ws, operator_ref=payload.operator_ref
+                db,
+                sale_id,
+                reason=payload.reason,
+                workspace=provenance.selected_workspace,
+                operator_ref=payload.operator_ref,
             )
     except (SaleNotFoundError, SaleConflictError, SaleValidationError) as exc:
         raise _handle_err(exc) from exc

@@ -2,9 +2,10 @@
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
 
+from app.core.provenance import RequestProvenance, get_request_provenance
 from app.db.base import WORKSPACE_VALUES
 from app.db.session import get_db
 from app.schemas.category import (
@@ -37,16 +38,17 @@ _WORKSPACE_MAP = {
 }
 
 
-def get_audit_service() -> AuditServiceProtocol:
-    """Return concrete SYS-02 AuditService provider."""
-    return audit_service
-
-
 def _normalize_workspace_header(raw_header: Optional[str]) -> Optional[str]:
+    """Kept for backward compatibility with m12_forecast.py; categories routes use get_request_provenance."""
     if not raw_header:
         return None
     normalized = _WORKSPACE_MAP.get(raw_header.strip().lower())
     return normalized if normalized in WORKSPACE_VALUES else None
+
+
+def get_audit_service() -> AuditServiceProtocol:
+    """Return concrete SYS-02 AuditService provider."""
+    return audit_service
 
 
 @router.get(
@@ -107,16 +109,15 @@ def create_category(
     payload: CategoryCreate,
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None),
-    x_correlation_id: Optional[str] = Header(default=None),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> CategoryResponse:
     try:
         category = category_service.create_category(
             db,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except CategoryConflictError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
@@ -135,8 +136,7 @@ def update_category(
     category_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None),
-    x_correlation_id: Optional[str] = Header(default=None),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> CategoryResponse:
     try:
         category = category_service.update_category(
@@ -144,8 +144,8 @@ def update_category(
             category_id,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except CategoryNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
@@ -166,8 +166,7 @@ def update_category_status(
     category_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None),
-    x_correlation_id: Optional[str] = Header(default=None),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> CategoryResponse:
     try:
         category = category_service.update_category_status(
@@ -175,8 +174,8 @@ def update_category_status(
             category_id,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except CategoryNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
