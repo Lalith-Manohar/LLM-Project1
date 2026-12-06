@@ -8,11 +8,13 @@ from app.db.session import get_db
 from app.main import app
 from app.services.audit_service import AuditService, OutboxWorker
 from app.services.contracts import AuditEventPayload
+from tests.demo_user_helpers import LegacyAuthorizedTestClient, ensure_demo_users
 from tests.test_stage_b1_6_sys02_audit_and_worker import _sqlite_audit_session_factory
 
 
 def test_sys02_history_and_outbox_endpoints_auth_filtering_pagination_and_redaction():
     SessionLocal = _sqlite_audit_session_factory()
+    ensure_demo_users(SessionLocal)
     svc = AuditService()
     worker = OutboxWorker()
 
@@ -77,10 +79,13 @@ def test_sys02_history_and_outbox_endpoints_auth_filtering_pagination_and_redact
 
     app.dependency_overrides[get_db] = _override_db
     try:
-        with TestClient(app) as client:
-            # 1. Non-store_manager or omitted workspace header is rejected with 403
-            assert client.get("/api/v1/history").status_code == 403
-            assert client.get("/api/v1/history/outbox").status_code == 403
+        raw_client = TestClient(app)
+        # 1. Omitted demo-user/workspace header is rejected with 403
+        assert raw_client.get("/api/v1/history").status_code == 403
+        assert raw_client.get("/api/v1/history/outbox").status_code == 403
+
+        client = LegacyAuthorizedTestClient(app)
+        if True:
             forbidden = client.get("/api/v1/history", headers={"X-NEXORA-Workspace": "inventory_staff"})
             assert forbidden.status_code == 403
             forbidden_outbox = client.get("/api/v1/history/outbox", headers={"X-NEXORA-Workspace": "finance_staff"})

@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.api.routes.categories import get_audit_service
 from app.db.session import get_db
 from app.main import app
+from tests.demo_user_helpers import LegacyAuthorizedTestClient
 from app.models.audit import AuditLog
 from app.models.customer import Customer
 from app.models.finance import CreditNote, Invoice, Payment, Refund
@@ -290,7 +291,7 @@ def m17_client(m17_session_factory: sessionmaker) -> Generator[TestClient, None,
 
     app.dependency_overrides[get_db] = override_get_db
     try:
-        with TestClient(app) as client:
+        with LegacyAuthorizedTestClient(app) as client:
             yield client
     finally:
         app.dependency_overrides.clear()

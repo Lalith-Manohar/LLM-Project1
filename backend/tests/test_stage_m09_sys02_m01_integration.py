@@ -21,6 +21,7 @@ from app.services.inventory_foundation import (
     M09FractionalPolicyChecker,
     M09InventoryInitializer,
 )
+from tests.demo_user_helpers import LegacyAuthorizedTestClient, ensure_demo_users
 
 
 @pytest.fixture()
@@ -256,6 +257,7 @@ def sqlite_full_m01_factory():
             conn.execute(text(ddl))
 
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    ensure_demo_users(factory)
     try:
         yield factory
     finally:
@@ -368,7 +370,7 @@ def test_m01_routes_work_end_to_end_without_503_using_concrete_m09_and_sys02(sql
 
     app.dependency_overrides[get_db] = override_db
     try:
-        client = TestClient(app)
+        client = LegacyAuthorizedTestClient(app)
         headers = {"X-NEXORA-Workspace": "Store Manager (Admin)", "X-Correlation-ID": "corr-real-1"}
 
         # 1. Category create & update (concrete SYS-02)

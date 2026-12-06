@@ -17,6 +17,7 @@ from app.models.product import Product
 from app.models.transaction import Transaction, TransactionItem
 from app.repositories.analytics_repository import FIXED_POINT_SCALE
 from app.services.analytics_service import AnalyticsService
+from tests.demo_user_helpers import LegacyAuthorizedTestClient, ensure_demo_users
 
 
 def _sqlite_m04_session_factory() -> sessionmaker[Session]:
@@ -209,7 +210,9 @@ def _sqlite_m04_session_factory() -> sessionmaker[Session]:
             """
         ))
 
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    ensure_demo_users(factory)
+    return factory
 
 
 def test_m04_direct_sale_inactive_customer_and_tier1_reversal():
@@ -228,7 +231,7 @@ def test_m04_direct_sale_inactive_customer_and_tier1_reversal():
             yield s
 
     app.dependency_overrides[get_db] = _override_get_db
-    client = TestClient(app)
+    client = LegacyAuthorizedTestClient(app)
     try:
         # Inactive customer blocked with 409
         bad = client.post(

@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from app.db.session import get_db
 from app.main import app
+from tests.demo_user_helpers import LegacyAuthorizedTestClient
 from app.models.category import Category
 from app.models.inventory import Inventory
 from app.models.product import Product
@@ -238,7 +239,7 @@ def test_inventory_list_and_detail_five_metrics(m09_session_factory):
 
         app.dependency_overrides[get_db] = _override_get_db
         try:
-            client = TestClient(app)
+            client = LegacyAuthorizedTestClient(app)
 
             # List default sort (stock_code asc)
             res = client.get(
@@ -308,7 +309,7 @@ def test_inventory_search_filters_sorting_pagination_and_validation(m09_session_
 
         app.dependency_overrides[get_db] = _override_get_db
         try:
-            client = TestClient(app)
+            client = LegacyAuthorizedTestClient(app)
 
             # Search by description (summary remains whole-inventory)
             res_search = client.get("/api/v1/inventory?search=vase")
@@ -360,8 +361,14 @@ def test_inventory_search_filters_sorting_pagination_and_validation(m09_session_
             assert client.get("/api/v1/inventory?page=0").status_code == 422
             assert client.get("/api/v1/inventory?page_size=101").status_code == 422
             assert (
-                client.get("/api/v1/inventory", headers={"X-NEXORA-Workspace": "invalid_ws"}).status_code
-                == 200
+                client.get(
+                    "/api/v1/inventory",
+                    headers={
+                        "X-NEXORA-Workspace": "invalid_ws",
+                        "X-NEXORA-Demo-User": "demo_inventory_staff",
+                    },
+                ).status_code
+                == 422
             )
         finally:
             app.dependency_overrides.clear()
@@ -393,7 +400,7 @@ def test_inventory_out_of_stock_status(m09_session_factory):
 
         app.dependency_overrides[get_db] = _override_get_db
         try:
-            client = TestClient(app)
+            client = LegacyAuthorizedTestClient(app)
             res = client.get("/api/v1/inventory?stock_status=out_of_stock")
             assert res.status_code == 200
             items = res.json()["items"]
@@ -410,7 +417,7 @@ def test_inventory_summary_empty_database(m09_session_factory):
 
         app.dependency_overrides[get_db] = _override_get_db
         try:
-            client = TestClient(app)
+            client = LegacyAuthorizedTestClient(app)
             res = client.get("/api/v1/inventory")
             assert res.status_code == 200
             body = res.json()

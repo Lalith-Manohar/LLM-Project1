@@ -21,6 +21,7 @@ from app.services.product_service import (
     ProductValidationError,
     product_service,
 )
+from tests.demo_user_helpers import LegacyAuthorizedTestClient
 from tests.test_stage2b_product_management import (
     FakeAuditService,
     FakeFractionalChecker,
@@ -44,7 +45,7 @@ def test_uom_validation_zero_negative_and_excess_precision_rejected(sqlite_sessi
     app.dependency_overrides[get_inventory_initializer] = lambda: inv
     app.dependency_overrides[get_audit_service] = lambda: audit
     try:
-        client = TestClient(app)
+        client = LegacyAuthorizedTestClient(app)
         prod = client.post(
             "/api/v1/products",
             json={"stock_code": "UOM-VAL-1", "description": "Olive Oil", "base_uom": "liter"},

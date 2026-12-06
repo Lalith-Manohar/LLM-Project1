@@ -390,7 +390,7 @@ def test_alembic_offline_sql_generation_matches_stage1_scope():
     )
 
     script = ScriptDirectory.from_config(alembic_cfg)
-    assert "0007_shipping" in script.get_heads()
+    assert "0008_demo_users" in script.get_heads()
 
     sql_buffer = io.StringIO()
     alembic_cfg.output_buffer = sql_buffer

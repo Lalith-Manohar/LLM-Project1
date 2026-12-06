@@ -6,7 +6,9 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from app.db.session import get_db
 from app.main import app
+from tests.demo_user_helpers import LegacyAuthorizedTestClient, make_demo_user_db_override
 from app.repositories.analytics_repository import FIXED_POINT_SCALE
 from app.services.seasonality_service import SeasonalityService, seasonality_service
 
@@ -158,28 +160,32 @@ def test_m07_compare_and_http_422_validation(monkeypatch: pytest.MonkeyPatch) ->
     repo = _build_synthetic_repo()
     monkeypatch.setattr(seasonality_service, "_repo", repo)
 
-    with TestClient(app) as client:
-        # Invalid date range -> 422
-        bad = client.get(
-            "/api/v1/intelligence/seasonality/day-of-week",
-            params={"start_date": "2011-05-10", "end_date": "2011-05-01"},
-        )
-        assert bad.status_code == 422
+    app.dependency_overrides[get_db] = make_demo_user_db_override()
+    try:
+        with LegacyAuthorizedTestClient(app) as client:
+            # Invalid date range -> 422
+            bad = client.get(
+                "/api/v1/intelligence/seasonality/day-of-week",
+                params={"start_date": "2011-05-10", "end_date": "2011-05-01"},
+            )
+            assert bad.status_code == 422
 
-        # Period comparison: Period A (empty, 0 baseline) vs Period B (2010-01-04..2010-01-10)
-        cmp_resp = client.get(
-            "/api/v1/intelligence/seasonality/compare",
-            params={
-                "period_a_start": "2009-01-01",
-                "period_a_end": "2009-01-07",
-                "period_b_start": "2010-01-04",
-                "period_b_end": "2010-01-10",
-                "source_origin": "uci_historical",
-            },
-        )
-        assert cmp_resp.status_code == 200
-        body = cmp_resp.json()
-        assert "do not guarantee" in body["disclaimer"].lower()
-        blk = body["sources"][0]
-        assert Decimal(blk["units_delta"]) == Decimal("30.0000")
-        assert blk["units_delta_pct"] is None
+            # Period comparison: Period A (empty, 0 baseline) vs Period B (2010-01-04..2010-01-10)
+            cmp_resp = client.get(
+                "/api/v1/intelligence/seasonality/compare",
+                params={
+                    "period_a_start": "2009-01-01",
+                    "period_a_end": "2009-01-07",
+                    "period_b_start": "2010-01-04",
+                    "period_b_end": "2010-01-10",
+                    "source_origin": "uci_historical",
+                },
+            )
+            assert cmp_resp.status_code == 200
+            body = cmp_resp.json()
+            assert "do not guarantee" in body["disclaimer"].lower()
+            blk = body["sources"][0]
+            assert Decimal(blk["units_delta"]) == Decimal("30.0000")
+            assert blk["units_delta_pct"] is None
+    finally:
+        app.dependency_overrides.clear()

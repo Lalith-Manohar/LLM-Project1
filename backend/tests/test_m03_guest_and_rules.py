@@ -23,6 +23,7 @@ from app.services.customer_service import (
     create_customer,
     ensure_guest_customer_initialized,
 )
+from tests.demo_user_helpers import LegacyAuthorizedTestClient, ensure_demo_users
 
 
 def _sqlite_m03_session_factory() -> sessionmaker[Session]:
@@ -51,7 +52,9 @@ def _sqlite_m03_session_factory() -> sessionmaker[Session]:
             """CREATE TABLE audit_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, idempotency_key VARCHAR(128) NOT NULL UNIQUE, correlation_id VARCHAR(64), payload JSON NOT NULL, retry_count INTEGER NOT NULL DEFAULT 0, max_retries INTEGER NOT NULL DEFAULT 5, next_retry_at DATETIME, status VARCHAR(16) NOT NULL DEFAULT 'pending', last_error VARCHAR(500), created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
         ):
             conn.execute(text(ddl))
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    ensure_demo_users(factory)
+    return factory
 
 
 def test_guest_customer_idempotent_init_and_protections():
@@ -68,7 +71,7 @@ def test_guest_customer_idempotent_init_and_protections():
             yield s
 
     app.dependency_overrides[get_db] = _override_get_db
-    client = TestClient(app)
+    client = LegacyAuthorizedTestClient(app)
     try:
         # Cannot create duplicate walk-in guest
         dup = client.post(
@@ -121,7 +124,7 @@ def test_filters_sorting_audit_actions_and_currency_spending_summary():
             yield s
 
     app.dependency_overrides[get_db] = _override_get_db
-    client = TestClient(app)
+    client = LegacyAuthorizedTestClient(app)
     try:
         c1 = client.post(
             "/api/v1/customers",
@@ -566,7 +569,7 @@ def test_m03_mutations_preserve_spending_summary_and_clear_optional_fields():
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
-    client = TestClient(app)
+    client = LegacyAuthorizedTestClient(app)
     try:
         res = client.post(
             "/api/v1/customers",

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.api.routes.categories import get_audit_service
+from tests.demo_user_helpers import LegacyAuthorizedTestClient, ensure_demo_users
 from app.api.routes.products import (
     get_fractional_policy_checker,
     get_inventory_initializer,
@@ -256,6 +257,7 @@ def sqlite_session_factory():
             )
         )
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    ensure_demo_users(factory)
     try:
         yield factory
     finally:
@@ -286,7 +288,7 @@ def api_client(sqlite_session_factory):
     app.dependency_overrides[get_audit_service] = lambda: fake_audit
     app.dependency_overrides[get_fractional_policy_checker] = lambda: fake_checker
     try:
-        yield TestClient(app), fake_inv, fake_audit, fake_checker, sqlite_session_factory
+        yield LegacyAuthorizedTestClient(app), fake_inv, fake_audit, fake_checker, sqlite_session_factory
     finally:
         app.dependency_overrides.clear()
 
@@ -445,7 +447,7 @@ def test_fractional_policy_toggle_dependencies_and_bounds(sqlite_session_factory
     app.dependency_overrides[get_inventory_initializer] = lambda: inv
     app.dependency_overrides[get_audit_service] = lambda: audit
     try:
-        client = TestClient(app)
+        client = LegacyAuthorizedTestClient(app)
         p = client.post(
             "/api/v1/products",
             json={"stock_code": "FRAC-1", "description": "Bulk Sugar", "allow_fractional_qty": True},
@@ -630,7 +632,7 @@ def test_missing_m09_or_sys02_returns_503(sqlite_session_factory):
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_inventory_initializer] = missing_m09
     try:
-        client = TestClient(app)
+        client = LegacyAuthorizedTestClient(app)
         resp = client.post("/api/v1/products", json={"stock_code": "X1", "description": "No M09"})
         assert resp.status_code == 503
         assert "M09" in resp.json()["detail"]

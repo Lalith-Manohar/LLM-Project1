@@ -9,6 +9,7 @@ from app.db.session import get_db
 from app.main import app
 from app.models.audit import AuditOutbox
 from app.models.product import Product
+from tests.demo_user_helpers import LegacyAuthorizedTestClient, ensure_demo_users
 
 
 def _sqlite_m02_session_factory() -> sessionmaker[Session]:
@@ -128,7 +129,9 @@ def _sqlite_m02_session_factory() -> sessionmaker[Session]:
             """
         ))
 
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    ensure_demo_users(factory)
+    return factory
 
 
 def _client_with_db(SessionLocal: sessionmaker[Session]) -> TestClient:
@@ -137,7 +140,7 @@ def _client_with_db(SessionLocal: sessionmaker[Session]) -> TestClient:
             yield s
 
     app.dependency_overrides[get_db] = _override_get_db
-    return TestClient(app)
+    return LegacyAuthorizedTestClient(app)
 
 
 def test_m02_supplier_crud_rollover_preferred_and_ddr01_lead_time():

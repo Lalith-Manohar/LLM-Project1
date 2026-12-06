@@ -20,6 +20,7 @@ from app.models.inventory_movement import InventoryMovement
 from app.models.order import Order, OrderItem
 from app.models.product import Product
 from app.models.returns import DemandAdjustment, Return
+from tests.demo_user_helpers import LegacyAuthorizedTestClient
 from tests.test_m09_inventory_read import m09_session_factory  # noqa: F401
 from tests.test_stage2b_product_management import sqlite_session_factory  # noqa: F401
 
@@ -230,7 +231,7 @@ def m16_client(m16_session_factory: sessionmaker) -> Generator[TestClient, None,
 
     app.dependency_overrides[get_db] = override_get_db
     try:
-        with TestClient(app) as client:
+        with LegacyAuthorizedTestClient(app) as client:
             yield client
     finally:
         app.dependency_overrides.clear()

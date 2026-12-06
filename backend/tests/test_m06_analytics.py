@@ -21,7 +21,9 @@ from fastapi.testclient import TestClient
 
 from app.core.interfaces import neutralize_csv_cell, serialize_formula_safe_csv
 from app.core.provenance import RequestProvenance
+from app.db.session import get_db
 from app.main import app
+from tests.demo_user_helpers import LegacyAuthorizedTestClient, make_demo_user_db_override
 from app.repositories.analytics_repository import (
     HybridAnalyticsRepository,
     OperationalCatalogItem,
@@ -357,7 +359,11 @@ class TestM06AnalyticsEndpoints:
     def client_with_synthetic_repo(self, monkeypatch):
         repo = _make_synthetic_repo()
         monkeypatch.setattr(analytics_service, "_repository", repo)
-        return TestClient(app), repo
+        app.dependency_overrides[get_db] = make_demo_user_db_override()
+        try:
+            yield LegacyAuthorizedTestClient(app), repo
+        finally:
+            app.dependency_overrides.clear()
 
     def test_invalid_date_range_returns_422(self, client_with_synthetic_repo):
         client, _ = client_with_synthetic_repo
@@ -426,14 +432,18 @@ class TestM06AnalyticsEndpoints:
 
     def test_real_uci_dataset_smoke_check(self):
         """Verifies real tracked online_retail_II.csv loads cleanly with authentic UK dominance."""
-        real_client = TestClient(app)
-        resp = real_client.get(
-            "/api/v1/analytics/countries",
-            params={"source_origin": "uci_historical", "limit": 5},
-        )
-        assert resp.status_code == 200
-        block = resp.json()["uci_historical"]
-        assert block["currency"] == "GBP"
+        app.dependency_overrides[get_db] = make_demo_user_db_override()
+        try:
+            real_client = LegacyAuthorizedTestClient(app)
+            resp = real_client.get(
+                "/api/v1/analytics/countries",
+                params={"source_origin": "uci_historical", "limit": 5},
+            )
+            assert resp.status_code == 200
+            block = resp.json()["uci_historical"]
+            assert block["currency"] == "GBP"
+        finally:
+            app.dependency_overrides.clear()
         assert block["data_span"]["has_data"] is True
         assert block["data_span"]["start_date"] == "2009-12-01"
         assert block["data_span"]["end_date"] == "2011-12-09"

@@ -20,6 +20,7 @@ from app.models.order import Order, OrderItem
 from app.models.product import Product
 from app.models.returns import DemandAdjustment
 from app.services.m12_b2b_service import _retrain_lock
+from tests.demo_user_helpers import LegacyAuthorizedTestClient
 from tests.test_sys04_reports import sys04_session_factory  # noqa: F401
 from tests.test_m15_anomalies import m15_session_factory  # noqa: F401
 from tests.test_m13_price_revenue import m13_session_factory  # noqa: F401
@@ -175,7 +176,7 @@ def client(m12_session_factory: sessionmaker) -> Generator[TestClient, None, Non
 
     app.dependency_overrides[get_db] = _override_get_db
     try:
-        with TestClient(app) as test_client:
+        with LegacyAuthorizedTestClient(app) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.clear()
