@@ -217,19 +217,25 @@ def test_uci_seed_excludes_non_product_and_invalid_stock_codes_with_logging(
     inv = _StubInventoryInitializer()
     audit = _StubAuditService()
 
-    with caplog.at_level("INFO", logger="app.services.uci_sku_seed"):
-        with sqlite_session_factory() as db:
-            with db.begin():
-                res = seed_uci_baseline_skus(
-                    db,
-                    inventory_initializer=inv,
-                    audit_service=audit,
-                    csv_path=csv_file,
-                )
+    import logging
+    uci_logger = logging.getLogger("app.services.uci_sku_seed")
+    uci_logger.addHandler(caplog.handler)
+    try:
+        with caplog.at_level(logging.INFO, logger="app.services.uci_sku_seed"):
+            with sqlite_session_factory() as db:
+                with db.begin():
+                    res = seed_uci_baseline_skus(
+                        db,
+                        inventory_initializer=inv,
+                        audit_service=audit,
+                        csv_path=csv_file,
+                    )
 
-            assert res == UciSeedResult(created=3, skipped=0, total_unique=3, excluded=9)
-            codes = set(db.execute(select(Product.stock_code)).scalars().all())
-            assert codes == {"DCGS0003", "SP1002", "85123A"}
+                assert res == UciSeedResult(created=3, skipped=0, total_unique=3, excluded=9)
+                codes = set(db.execute(select(Product.stock_code)).scalars().all())
+                assert codes == {"DCGS0003", "SP1002", "85123A"}
+    finally:
+        uci_logger.removeHandler(caplog.handler)
 
     assert "BANK CHARGES" in caplog.text
     assert "non_product_code" in caplog.text
