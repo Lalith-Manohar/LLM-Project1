@@ -11,17 +11,35 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.routes.categories import _normalize_workspace_header, get_audit_service
 from app.core.provenance import RequestProvenance, get_request_provenance
 from app.db.session import get_db
 from app.schemas.forecast import SUPPORTED_HORIZONS
-from app.schemas.m12_forecast import CatalogSkuListResponse, SkuForecastLookupResponse
+from app.schemas.m12_forecast import (
+    B2BAggregateRequest,
+    B2BAggregateResponse,
+    CatalogSkuListResponse,
+    ForecastHistoryResponse,
+    PaginatedQuarantineResponse,
+    RetrainRunRequest,
+    RetrainRunResponse,
+    SkuForecastLookupResponse,
+)
+from app.services.contracts import AuditServiceProtocol
 from app.services.forecast_persistence_service import (
     SkuNotFoundError,
     forecast_persistence_service,
 )
+from app.services.m12_b2b_service import (
+    M12ConflictError,
+    M12NotFoundError,
+    M12ValidationError,
+    m12_b2b_service,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/forecast", tags=["M12 Demand Forecasting"])
+quarantine_router = APIRouter(prefix="/intelligence", tags=["M12 Demand Quarantine"])
 
 
 class OperationalPredictRequest(BaseModel):
@@ -125,3 +143,103 @@ def predict_operational_sku(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Operational forecast prediction failed: {str(exc)}",
         ) from exc
+
+
+@router.post(
+    "/b2b-aggregate",
+    response_model=B2BAggregateResponse,
+    summary="Aggregate confirmed B2B orders into daily_demand_observations (M12-26, M12-29, M12-30)",
+)
+def aggregate_b2b_demand(
+    payload: Optional[B2BAggregateRequest] = None,
+    provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Session = Depends(get_db),
+    audit_service: AuditServiceProtocol = Depends(get_audit_service),
+) -> B2BAggregateResponse:
+    req = payload or B2BAggregateRequest()
+    try:
+        return m12_b2b_service.aggregate_b2b_demand(
+            db=db,
+            audit_service=audit_service,
+            start_date=req.start_date,
+            end_date=req.end_date,
+            workspace=_normalize_workspace_header(provenance.selected_workspace),
+            operator_ref=provenance.operator_ref,
+            correlation_id=provenance.correlation_id,
+        )
+    except M12ValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+
+
+@router.get(
+    "/history/{product_id}",
+    response_model=ForecastHistoryResponse,
+    summary="Get persisted forecast history for a product (M12-27)",
+)
+def get_forecast_history(
+    product_id: int = Path(..., ge=1),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Session = Depends(get_db),
+) -> ForecastHistoryResponse:
+    try:
+        return m12_b2b_service.get_forecast_history(
+            db=db,
+            product_id=product_id,
+            workspace=_normalize_workspace_header(provenance.selected_workspace),
+            limit=limit,
+            offset=offset,
+        )
+    except M12NotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.post(
+    "/retrain",
+    response_model=RetrainRunResponse,
+    summary="Run offline/scheduled retraining & drift monitoring (M12-31)",
+)
+def run_retraining(
+    payload: Optional[RetrainRunRequest] = None,
+    provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Session = Depends(get_db),
+    audit_service: AuditServiceProtocol = Depends(get_audit_service),
+) -> RetrainRunResponse:
+    req = payload or RetrainRunRequest()
+    try:
+        return m12_b2b_service.run_retraining_and_drift_check(
+            db=db,
+            audit_service=audit_service,
+            horizon_days=req.horizon_days,
+            model_version=req.model_version,
+            simulate_failure=req.simulate_failure,
+            workspace=_normalize_workspace_header(provenance.selected_workspace),
+            operator_ref=provenance.operator_ref,
+            correlation_id=provenance.correlation_id,
+        )
+    except M12ValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    except M12ConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@quarantine_router.get(
+    "/demand-quarantine",
+    response_model=PaginatedQuarantineResponse,
+    summary="List quarantined demand observations (M12-30)",
+)
+def list_demand_quarantine(
+    quarantine_status: Optional[str] = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Session = Depends(get_db),
+) -> PaginatedQuarantineResponse:
+    return m12_b2b_service.list_quarantined_demand(
+        db=db,
+        workspace=_normalize_workspace_header(provenance.selected_workspace),
+        quarantine_status=quarantine_status,
+        limit=limit,
+        offset=offset,
+    )

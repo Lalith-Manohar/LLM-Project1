@@ -1,11 +1,18 @@
 import { ApiError, apiClient } from '@/services/api/client'
 import type { WorkspaceId } from '@/types/workspace'
 import type {
+  B2BAggregateRequest,
+  B2BAggregateResponse,
   CatalogSkuListResponse,
   ForecastApiResponse,
+  ForecastHistoryResponse,
   ForecastRequestPayload,
   ModelInfoResponse,
   ModelMetricsResponse,
+  OperationalPredictPayload,
+  PaginatedQuarantineResponse,
+  RetrainRunRequest,
+  RetrainRunResponse,
   SkuForecastLookupResponse,
   SupportedHorizonsResponse,
 } from '../types'
@@ -90,6 +97,63 @@ export async function postForecastPredict(
   workspace: WorkspaceId
 ): Promise<ForecastApiResponse> {
   return apiClient.post<ForecastApiResponse>('/api/v1/forecast/predict', payload, {
+    headers: workspaceHeaders(workspace),
+  })
+}
+
+export async function postOperationalPredict(
+  payload: OperationalPredictPayload,
+  workspace: WorkspaceId
+): Promise<SkuForecastLookupResponse> {
+  return apiClient.post<SkuForecastLookupResponse>('/api/v1/forecast/operational/predict', payload, {
+    headers: workspaceHeaders(workspace),
+  })
+}
+
+export async function postB2BAggregate(
+  payload: B2BAggregateRequest,
+  workspace: WorkspaceId
+): Promise<B2BAggregateResponse> {
+  return apiClient.post<B2BAggregateResponse>('/api/v1/forecast/b2b-aggregate', payload, {
+    headers: workspaceHeaders(workspace),
+  })
+}
+
+export async function fetchForecastHistory(
+  productId: number,
+  limit: number,
+  offset: number,
+  workspace: WorkspaceId
+): Promise<ForecastHistoryResponse> {
+  const qs = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  })
+  return apiClient.get<ForecastHistoryResponse>(
+    `/api/v1/forecast/history/${productId}?${qs.toString()}`,
+    { headers: workspaceHeaders(workspace) }
+  )
+}
+
+export async function fetchDemandQuarantine(
+  params: { quarantine_status?: string; limit?: number; offset?: number },
+  workspace: WorkspaceId
+): Promise<PaginatedQuarantineResponse> {
+  const qs = new URLSearchParams()
+  if (params.quarantine_status) qs.set('quarantine_status', params.quarantine_status)
+  qs.set('limit', String(params.limit ?? 20))
+  qs.set('offset', String(params.offset ?? 0))
+  return apiClient.get<PaginatedQuarantineResponse>(
+    `/api/v1/intelligence/demand-quarantine?${qs.toString()}`,
+    { headers: workspaceHeaders(workspace) }
+  )
+}
+
+export async function postDriftCheck(
+  payload: RetrainRunRequest,
+  workspace: WorkspaceId
+): Promise<RetrainRunResponse> {
+  return apiClient.post<RetrainRunResponse>('/api/v1/forecast/retrain', payload, {
     headers: workspaceHeaders(workspace),
   })
 }

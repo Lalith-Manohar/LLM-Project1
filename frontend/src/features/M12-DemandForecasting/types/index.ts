@@ -158,3 +158,86 @@ export interface ForecastApiResponse {
   total_predicted_demand?: number | null
   horizon_days?: number | null
 }
+
+export interface OperationalPredictPayload {
+  sku_id: string
+  horizons?: number[]
+  persist?: boolean
+}
+
+export interface B2BAggregateRequest {
+  start_date?: string | null
+  end_date?: string | null
+}
+
+export interface B2BAggregateResponse {
+  observations_upserted: number
+  quarantined_count: number
+  adjustments_applied: number
+  bulk_tender_orders_isolated: number
+  censored_days_marked: number
+}
+
+export interface ForecastHistoryItem {
+  id: number
+  product_id: number
+  stock_code: string
+  model_run_id: number
+  model_name: string
+  model_version: string
+  drift_status: string
+  evaluation_metrics: Record<string, unknown>
+  forecast_date: string
+  horizon_days: number
+  predicted_quantity: number
+  status_flag: string
+  selected_workspace: string | null
+  created_at: string
+}
+
+export interface ForecastHistoryResponse {
+  product_id: number
+  stock_code: string
+  items: ForecastHistoryItem[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface QuarantineItemResponse {
+  id: number
+  source_type: string
+  source_reference: string
+  product_id: number | null
+  stock_code: string | null
+  failure_code: string
+  failure_reason: string
+  quarantine_status: string
+  raw_payload: Record<string, unknown>
+  selected_workspace: string | null
+  quarantined_at: string
+  resolved_at: string | null
+}
+
+export interface PaginatedQuarantineResponse {
+  items: QuarantineItemResponse[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface RetrainRunRequest {
+  horizon_days?: number
+  model_version?: string
+  simulate_failure?: boolean
+}
+
+export interface RetrainRunResponse {
+  model_run_id: number
+  horizon_days: number
+  model_version: string
+  drift_status: string
+  is_active: boolean
+  evaluation_metrics: Record<string, unknown>
+  drift_metrics: Record<string, unknown>
+}

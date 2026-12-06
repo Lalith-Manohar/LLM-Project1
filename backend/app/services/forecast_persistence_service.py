@@ -280,6 +280,16 @@ class ForecastPersistenceService:
             except (HistoricalDataNotFoundError, InsufficientHistoryError):
                 predictions = {}
 
+        # 1b. If not in UCI CSV, try operational B2B DailyDemandObservation lags (>= 29 days) into .joblib
+        if not predictions and db is not None and product is not None:
+            from app.services.m12_b2b_service import m12_b2b_service
+
+            op_ml = m12_b2b_service.predict_from_operational_lags(db, product, requested_horizons)
+            if op_ml:
+                predictions = op_ml
+                source = "ml_historical"
+                model_version = "phase1_b2b_lags"
+
         # 2. If ML historical wasn't available, check persisted MySQL forecasts
         if not predictions and db is not None and product is not None:
             persisted = self.get_latest_persisted_forecasts(db, product.id)
