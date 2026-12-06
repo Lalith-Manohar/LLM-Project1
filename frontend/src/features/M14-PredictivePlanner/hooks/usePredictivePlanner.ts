@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { WorkspaceId } from '@/types/workspace'
 import {
   evaluatePlannerSku,
@@ -13,11 +13,26 @@ import type {
   RiskStatus,
 } from '../types'
 
-export function usePredictivePlanner(workspace: WorkspaceId) {
+export function usePredictivePlanner(workspace: WorkspaceId, initialSearch = '') {
+  const trimmedInitialSearch = initialSearch.trim()
   const [horizonDays, setHorizonDays] = useState<number>(30)
   const [riskFilter, setRiskFilter] = useState<RiskStatus | ''>('')
-  const [searchQuery, setSearchQuery] = useState<string>('')
+  const [searchQuery, setSearchQuery] = useState<string>(trimmedInitialSearch)
   const [page, setPage] = useState<number>(1)
+  const hadContextRef = useRef(Boolean(trimmedInitialSearch))
+
+  useEffect(() => {
+    if (trimmedInitialSearch) {
+      hadContextRef.current = true
+      setSearchQuery(trimmedInitialSearch)
+      setPage(1)
+    } else if (hadContextRef.current) {
+      hadContextRef.current = false
+      setSearchQuery('')
+      setSelectedEvaluation(null)
+      setPage(1)
+    }
+  }, [trimmedInitialSearch])
 
   const [data, setData] = useState<PlannerRecommendationsResponse | null>(null)
   const [loading, setLoading] = useState<boolean>(false)

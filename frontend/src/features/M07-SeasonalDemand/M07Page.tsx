@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Button,
   Card,
@@ -15,6 +16,7 @@ import {
   StatusBadge,
 } from '@/components/shared'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
+import { parseEntityContext } from '@/utils/contextualNavigation'
 import { listCategories } from '@/features/M01-ProductManagement/services/m01Api'
 import type { Category } from '@/features/M01-ProductManagement/types'
 import {
@@ -50,12 +52,22 @@ function heatCellBg(avgDaily: number, maxAvg: number): string {
 
 export function M07Page() {
   const { activeWorkspace } = useWorkspace()
+  const [searchParams] = useSearchParams()
+  const entityCtx = parseEntityContext(searchParams)
+  const initialContextSku =
+    entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.sku ? entityCtx.sku : ''
 
   const [activeTab, setActiveTab] = useState<M07Tab>('weekday')
   const [sourceOrigin, setSourceOrigin] = useState<SourceOriginFilter>('all')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
-  const [stockCode, setStockCode] = useState('')
+  const [stockCode, setStockCode] = useState(initialContextSku)
+
+  useEffect(() => {
+    if (entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.sku) {
+      setStockCode(entityCtx.sku)
+    }
+  }, [entityCtx?.valid, entityCtx?.entityType, entityCtx?.entityId, entityCtx?.sku])
   const [categoryId, setCategoryId] = useState('')
   const [categories, setCategories] = useState<Category[]>([])
 
@@ -354,14 +366,16 @@ export function M07Page() {
                     <div>
                       <CardTitle>{src.label}</CardTitle>
                       <CardDescription>
-                        Total Gross Units (Aggregated): <strong>{src.total_gross_units}</strong> |
+                        Total Gross Units (Aggregated): <strong>{src.total_gross_units}</strong>{' '}|{' '}
                         Total Revenue: <strong>{src.currency} {src.total_gross_revenue}</strong>
                         {src.data_span.has_data && (
                           <> | Span: {src.data_span.start_date} to {src.data_span.end_date}</>
                         )}
                       </CardDescription>
                     </div>
-                    <StatusBadge variant="info">{src.currency}</StatusBadge>
+                    <StatusBadge variant="info">
+                      {src.source_origin === 'operational' ? 'Operational' : 'UCI Historical'} · {src.currency}
+                    </StatusBadge>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-3">

@@ -7,12 +7,18 @@ comparisons with strict GBP (UCI) vs. INR (operational) separation.
 
 from datetime import date
 import logging
-from typing import Optional
+from typing import Iterator, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
 
 from app.core.provenance import RequestProvenance, get_request_provenance
-from app.repositories.analytics_repository import AnalyticsDataUnavailableError
+from app.db.session import get_session_factory
+from app.repositories.analytics_repository import (
+    AnalyticsDataUnavailableError,
+    SqlAlchemyAnalyticsRepository,
+    analytics_repository,
+)
 from app.schemas.analytics import (
     AnalyticsComparisonsResponse,
     AnalyticsCountriesResponse,
@@ -25,10 +31,32 @@ from app.schemas.analytics import (
     SkuRankingSortBy,
     SourceOriginFilter,
 )
-from app.services.analytics_service import AnalyticsValidationError, analytics_service
+from app.services.analytics_service import AnalyticsService, AnalyticsValidationError, analytics_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/analytics", tags=["M06 Business Intelligence"])
+
+
+def _get_optional_db() -> Iterator[Optional[Session]]:
+    session: Optional[Session] = None
+    try:
+        session = get_session_factory()()
+    except Exception:
+        session = None
+    try:
+        yield session
+    finally:
+        if session is not None:
+            session.close()
+
+
+def _resolve_analytics_service(db: Optional[Session]) -> AnalyticsService:
+    # Preserve unit tests that monkeypatch analytics_service._repository directly.
+    if analytics_service._repository is not analytics_repository or db is None:
+        return analytics_service
+    return AnalyticsService(
+        repository=SqlAlchemyAnalyticsRepository(db, uci_fallback=analytics_repository)
+    )
 
 
 def _handle_analytics_errors(exc: Exception) -> HTTPException:
@@ -67,9 +95,10 @@ def get_analytics_summary(
     category_id: Optional[int] = Query(default=None, ge=1, description="Optional operational category ID filter"),
     stock_code: Optional[str] = Query(default=None, description="Optional product SKU filter"),
     provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Optional[Session] = Depends(_get_optional_db),
 ) -> AnalyticsSummaryResponse:
     try:
-        return analytics_service.get_summary(
+        return _resolve_analytics_service(db).get_summary(
             provenance=provenance,
             source_origin=source_origin,
             start_date=start_date,
@@ -97,9 +126,10 @@ def get_analytics_timeseries(
     category_id: Optional[int] = Query(default=None, ge=1),
     stock_code: Optional[str] = Query(default=None),
     provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Optional[Session] = Depends(_get_optional_db),
 ) -> AnalyticsTimeSeriesResponse:
     try:
-        return analytics_service.get_timeseries(
+        return _resolve_analytics_service(db).get_timeseries(
             provenance=provenance,
             source_origin=source_origin,
             granularity=granularity,
@@ -127,9 +157,10 @@ def get_analytics_countries(
     stock_code: Optional[str] = Query(default=None),
     limit: Optional[int] = Query(default=None, ge=1, le=200, description="Optional cap on top countries returned"),
     provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Optional[Session] = Depends(_get_optional_db),
 ) -> AnalyticsCountriesResponse:
     try:
-        return analytics_service.get_countries(
+        return _resolve_analytics_service(db).get_countries(
             provenance=provenance,
             source_origin=source_origin,
             start_date=start_date,
@@ -163,9 +194,10 @@ def get_analytics_sku_rankings(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
     provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Optional[Session] = Depends(_get_optional_db),
 ) -> AnalyticsSkuRankingsResponse:
     try:
-        return analytics_service.get_sku_rankings(
+        return _resolve_analytics_service(db).get_sku_rankings(
             provenance=provenance,
             source_origin=source_origin,
             order=order,
@@ -199,9 +231,10 @@ def get_analytics_comparisons(
     category_id: Optional[int] = Query(default=None, ge=1),
     stock_code: Optional[str] = Query(default=None),
     provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Optional[Session] = Depends(_get_optional_db),
 ) -> AnalyticsComparisonsResponse:
     try:
-        return analytics_service.get_comparisons(
+        return _resolve_analytics_service(db).get_comparisons(
             provenance=provenance,
             source_origin=source_origin,
             period_type=period_type,

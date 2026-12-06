@@ -2,10 +2,13 @@
 
 from datetime import date
 from decimal import Decimal
+from typing import Optional
 import pandas as pd
 import pytest
+from fastapi import Header
 from fastapi.testclient import TestClient
 
+from app.core.provenance import RequestProvenance, get_request_provenance, normalize_workspace_header
 from app.main import app
 from app.repositories.analytics_repository import FIXED_POINT_SCALE
 from app.services.seasonality_service import SeasonalityService, seasonality_service
@@ -154,32 +157,50 @@ def test_m07_sku_category_filtering_and_source_separation() -> None:
     assert op_blk.total_gross_units == Decimal("5.0000")
 
 
+def _synthetic_provenance(
+    x_nexora_workspace: Optional[str] = Header(default="store_manager", alias="X-NEXORA-Workspace"),
+    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    x_nexora_operator: Optional[str] = Header(default=None, alias="X-NEXORA-Operator-Ref"),
+) -> RequestProvenance:
+    ws = normalize_workspace_header(x_nexora_workspace) or "store_manager"
+    return RequestProvenance(
+        selected_workspace=ws,
+        action_source="API",
+        operator_ref=x_nexora_operator,
+        correlation_id=(x_correlation_id or "test-corr"),
+        demo_user_key="demo_store_manager",
+    )
+
+
 def test_m07_compare_and_http_422_validation(monkeypatch: pytest.MonkeyPatch) -> None:
     repo = _build_synthetic_repo()
     monkeypatch.setattr(seasonality_service, "_repo", repo)
+    app.dependency_overrides[get_request_provenance] = _synthetic_provenance
+    try:
+        with TestClient(app) as client:
+            # Invalid date range -> 422
+            bad = client.get(
+                "/api/v1/intelligence/seasonality/day-of-week",
+                params={"start_date": "2011-05-10", "end_date": "2011-05-01"},
+            )
+            assert bad.status_code == 422
 
-    with TestClient(app) as client:
-        # Invalid date range -> 422
-        bad = client.get(
-            "/api/v1/intelligence/seasonality/day-of-week",
-            params={"start_date": "2011-05-10", "end_date": "2011-05-01"},
-        )
-        assert bad.status_code == 422
-
-        # Period comparison: Period A (empty, 0 baseline) vs Period B (2010-01-04..2010-01-10)
-        cmp_resp = client.get(
-            "/api/v1/intelligence/seasonality/compare",
-            params={
-                "period_a_start": "2009-01-01",
-                "period_a_end": "2009-01-07",
-                "period_b_start": "2010-01-04",
-                "period_b_end": "2010-01-10",
-                "source_origin": "uci_historical",
-            },
-        )
-        assert cmp_resp.status_code == 200
-        body = cmp_resp.json()
-        assert "do not guarantee" in body["disclaimer"].lower()
-        blk = body["sources"][0]
-        assert Decimal(blk["units_delta"]) == Decimal("30.0000")
-        assert blk["units_delta_pct"] is None
+            # Period comparison: Period A (empty, 0 baseline) vs Period B (2010-01-04..2010-01-10)
+            cmp_resp = client.get(
+                "/api/v1/intelligence/seasonality/compare",
+                params={
+                    "period_a_start": "2009-01-01",
+                    "period_a_end": "2009-01-07",
+                    "period_b_start": "2010-01-04",
+                    "period_b_end": "2010-01-10",
+                    "source_origin": "uci_historical",
+                },
+            )
+            assert cmp_resp.status_code == 200
+            body = cmp_resp.json()
+            assert "do not guarantee" in body["disclaimer"].lower()
+            blk = body["sources"][0]
+            assert Decimal(blk["units_delta"]) == Decimal("30.0000")
+            assert blk["units_delta_pct"] is None
+    finally:
+        app.dependency_overrides.pop(get_request_provenance, None)

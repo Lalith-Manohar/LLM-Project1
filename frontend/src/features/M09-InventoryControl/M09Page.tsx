@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Button,
   Card,
@@ -16,6 +17,8 @@ import {
   type TableColumn,
 } from '@/components/shared'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
+import { RelatedModulesMenu } from '@/components/shared/RelatedModulesMenu'
+import { parseEntityContext } from '@/utils/contextualNavigation'
 import { InventoryDetailPanel } from './components/InventoryDetailPanel'
 import {
   formatM09ApiError,
@@ -41,6 +44,14 @@ const STATUS_BADGE_MAP: Record<StockStatus, { label: string; variant: 'success' 
 
 export function M09Page() {
   const { activeWorkspace } = useWorkspace()
+  const [searchParams] = useSearchParams()
+  const entityCtx = parseEntityContext(searchParams)
+  const contextSku =
+    entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.sku ? entityCtx.sku : ''
+  const contextProductId =
+    entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.entityId
+      ? Number(entityCtx.entityId)
+      : null
 
   const [items, setItems] = useState<InventoryStockItem[]>([])
   const [summary, setSummary] = useState<InventorySummary | null>(null)
@@ -49,7 +60,21 @@ export function M09Page() {
   const [pageSize] = useState(25)
   const [totalPages, setTotalPages] = useState(0)
 
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(contextSku)
+  const hadContextRef = useRef(Boolean(contextSku))
+
+  useEffect(() => {
+    if (contextSku) {
+      hadContextRef.current = true
+      setSearch(contextSku)
+      setPage(1)
+    } else if (hadContextRef.current) {
+      hadContextRef.current = false
+      setSearch('')
+      setSelectedItem(null)
+      setPage(1)
+    }
+  }, [contextSku, contextProductId])
   const [categoryId, setCategoryId] = useState<string>('')
   const [activeFilter, setActiveFilter] = useState<string>('')
   const [stockStatus, setStockStatus] = useState<string>('')
@@ -85,6 +110,16 @@ export function M09Page() {
       setSummary(res.summary)
       setTotal(res.total)
       setTotalPages(res.total_pages)
+      if (contextSku) {
+        const match = res.items.find(
+          (i) =>
+            (contextProductId !== null && i.product_id === contextProductId) ||
+            i.stock_code.toUpperCase() === contextSku.toUpperCase()
+        )
+        if (match) {
+          setSelectedItem(match)
+        }
+      }
     } catch (err) {
       setError(formatM09ApiError(err).message)
     } finally {
@@ -101,6 +136,8 @@ export function M09Page() {
     sortBy,
     sortDir,
     activeWorkspace,
+    contextSku,
+    contextProductId,
   ])
 
   useEffect(() => {
@@ -173,15 +210,18 @@ export function M09Page() {
       key: 'actions',
       header: 'Actions',
       render: (row) => (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => void handleOpenDetail(row.product_id)}
-          disabled={detailLoading}
-        >
-          Details
-        </Button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void handleOpenDetail(row.product_id)}
+            disabled={detailLoading}
+          >
+            Details
+          </Button>
+          <RelatedModulesMenu entityType="product" entityId={row.product_id} sku={row.stock_code} />
+        </div>
       ),
     },
   ]

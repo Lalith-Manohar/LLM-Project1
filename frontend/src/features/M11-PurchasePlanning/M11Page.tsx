@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import {
   Button,
   Card,
@@ -17,6 +17,7 @@ import {
   type TableColumn,
 } from '@/components/shared'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
+import { parseEntityContext } from '@/utils/contextualNavigation'
 import { listProducts } from '@/features/M01-ProductManagement/services/m01Api'
 import type { Product } from '@/features/M01-ProductManagement/types'
 import { m02Api } from '@/features/M02-SupplierManagement/services/m02Api'
@@ -51,10 +52,16 @@ interface M11LocationState {
 export function M11Page() {
   const { activeWorkspace } = useWorkspace()
   const location = useLocation()
+  const [searchParams] = useSearchParams()
+  const entityCtx = parseEntityContext(searchParams)
+  const contextProductId =
+    entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.entityId
+      ? Number(entityCtx.entityId)
+      : null
   const locationState = (location.state as M11LocationState | null) ?? null
 
   const [activeTab, setActiveTab] = useState<M11Tab>(
-    locationState?.tab === 'simulator' ? 'simulator' : 'orders'
+    locationState?.tab === 'simulator' || contextProductId !== null ? 'simulator' : 'orders'
   )
   const [orders, setOrders] = useState<PurchaseOrder[]>([])
   const [total, setTotal] = useState(0)
@@ -79,7 +86,18 @@ export function M11Page() {
     productId?: number
     supplierId?: number | null
     quantity?: string
-  } | null>(null)
+  } | null>(
+    contextProductId !== null
+      ? { productId: contextProductId, quantity: '1' }
+      : null
+  )
+
+  useEffect(() => {
+    if (contextProductId !== null && !locationState?.prefill) {
+      setActiveTab('simulator')
+      setSimPrefill({ productId: contextProductId, quantity: '1' })
+    }
+  }, [contextProductId, locationState?.prefill])
 
   const canCreateOrEditPo =
     activeWorkspace === 'purchase_manager' || activeWorkspace === 'store_manager'

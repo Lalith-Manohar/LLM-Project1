@@ -135,13 +135,14 @@ export function useLifecycleSettings(workspace: WorkspaceId, enabled = true) {
 }
 
 export function useLifecycleSkuDetail(
-  productId: number | null,
-  workspace: WorkspaceId
+  productIdentifier: number | string | null,
+  workspace: WorkspaceId,
+  lookupBy: 'auto' | 'stock_code' | 'id' = 'auto'
 ) {
   return useSimpleQuery<LifecycleDetailResponse>(
-    () => fetchLifecycleSkuDetail(productId as number, workspace),
-    JSON.stringify(['detail', productId, workspace]),
-    productId !== null
+    () => fetchLifecycleSkuDetail(productIdentifier as number | string, workspace, lookupBy),
+    JSON.stringify(['detail', productIdentifier, lookupBy, workspace]),
+    productIdentifier !== null
   )
 }
 

@@ -5,6 +5,12 @@ import { AppRouter } from '@/app/router/AppRouter'
 import { ThemeProvider } from '@/contexts/ThemeContext'
 import { WorkspaceProvider } from '@/contexts/WorkspaceContext'
 import { RelatedModulesMenu } from '@/components/shared/RelatedModulesMenu'
+import {
+  buildClearedContextUrl,
+  buildContextualUrl,
+  parseEntityContext,
+  sanitizeReturnTo,
+} from '@/utils/contextualNavigation'
 import type { WorkspaceId } from '@/types/workspace'
 
 function renderRoute(initialRoute: string, workspace: WorkspaceId = 'store_manager') {
@@ -136,5 +142,322 @@ describe('NEXORA Contextual Cross-Module Navigation', () => {
     expect(screen.getByText('Product #123')).toBeInTheDocument()
     expect(screen.queryByText(/Placeholder module — contextual preview API is not yet implemented/i)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Load Context Details/i })).toBeInTheDocument()
+  })
+
+  it('builds and parses sku in contextual URLs', () => {
+    const url = buildContextualUrl({
+      tabId: 'inventory-movements',
+      moduleId: 'M09',
+      entityType: 'product',
+      entityId: 1012,
+      sku: '10123G',
+      returnTo: '/dashboard/tab/catalog-suppliers',
+    })
+    expect(url).toContain('sku=10123G')
+    const parsed = parseEntityContext(new URLSearchParams(url.split('?')[1]))
+    expect(parsed).toEqual({
+      valid: true,
+      entityType: 'product',
+      entityId: '1012',
+      sku: '10123G',
+      returnTo: '/dashboard/tab/catalog-suppliers',
+    })
+  })
+
+  it('prefills destination search fields and queries from product sku context across M09, M10, M14, and M08', async () => {
+    const requestedUrls: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      requestedUrls.push(url)
+      if (url.includes('/api/v1/inventory/movements') || url.includes('/movements')) {
+        return new Response(JSON.stringify({ items: [], total: 0, page: 1, page_size: 25, total_pages: 0 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      if (url.includes('/api/v1/inventory')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                product_id: 1012,
+                stock_code: '10123G',
+                description: 'ARMY CAMO WRAPPING TAPE',
+                category_id: 1,
+                category_name: 'Gifts & Seasonal',
+                base_uom: 'unit',
+                is_active: true,
+                physical_stock: '150.0000',
+                reserved_stock: '0.0000',
+                available_stock: '150.0000',
+                incoming_stock: '0.0000',
+                projected_available_stock: '150.0000',
+                minimum_stock: '10.0000',
+                safety_factor: '1.20',
+                stock_status: 'in_stock',
+                last_stock_update: null,
+                updated_at: '2026-12-06T00:00:00Z',
+              },
+            ],
+            summary: {
+              total_items: 1,
+              total_physical_stock: '150.0000',
+              total_reserved_stock: '0.0000',
+              total_available_stock: '150.0000',
+              total_incoming_stock: '0.0000',
+              total_projected_available_stock: '150.0000',
+            },
+            total: 1,
+            page: 1,
+            page_size: 25,
+            total_pages: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      }
+      if (url.includes('/api/v1/planner/recommendations')) {
+        return new Response(
+          JSON.stringify({
+            horizon_days: 30,
+            summary: { total_skus: 1, critical_count: 0, elevated_count: 0, safe_count: 1, unavailable_count: 0 },
+            items: [],
+            total: 0,
+            page: 1,
+            page_size: 25,
+            total_pages: 1,
+            workspace_context: 'Store Manager (Admin)',
+            correlation_id: 'test',
+            generated_at: '2026-12-06T00:00:00Z',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      }
+      if (url.includes('/api/v1/intelligence/lifecycle/1012')) {
+        return new Response(
+          JSON.stringify({
+            sku: {
+              product_id: 1012,
+              stock_code: '10123G',
+              description: 'ARMY CAMO WRAPPING TAPE',
+              lifecycle_stage: 'Introduction',
+              rolling_velocity: 0.5,
+              prior_rolling_velocity: 0.4,
+              velocity_change_pct: 25,
+              order_frequency_days: 5,
+              days_since_last_sale: 2,
+              is_dormant_stock: false,
+              current_quantity: 150,
+              stock_value: 1500,
+              currency: 'INR',
+              data_source: 'operational',
+              anchor_date: '2026-12-06',
+              stage_entered_at: '2026-12-06T00:00:00Z',
+              last_evaluated_at: '2026-12-06T00:00:00Z',
+              manual_override: false,
+            },
+            classification_explanation: 'Initial operational stage.',
+            snapshot_count: 0,
+            snapshots: [],
+            workspace_context: 'Store Manager (Admin)',
+            correlation_id: 'test',
+            generated_at: '2026-12-06T00:00:00Z',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      }
+      if (url.includes('/api/v1/intelligence/lifecycle')) {
+        return new Response(
+          JSON.stringify({
+            distribution: { Introduction: 1, Growth: 0, Maturity: 0, Decline: 0, Discontinued: 0 },
+            dormant_stock_count: 0,
+            anchor_notes: { uci_anchor: '2011-12-09', operational_anchor: 'today' },
+            non_auto_discontinued_policy: 'manual',
+            items: [],
+            total: 0,
+            page: 1,
+            page_size: 15,
+            total_pages: 1,
+            workspace_context: 'Store Manager (Admin)',
+            correlation_id: 'test',
+            generated_at: '2026-12-06T00:00:00Z',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      }
+      return new Response(JSON.stringify({ status: 'healthy', items: [], total: 0 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+
+    // 1. M09 prefills Search SKU or Product and sends search=10123G
+    const m09 = renderRoute(
+      '/dashboard/tab/inventory-movements?module=M09&entityType=product&entityId=1012&sku=10123G',
+      'store_manager'
+    )
+    expect(screen.getByDisplayValue('10123G')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(requestedUrls.some((u) => u.includes('/api/v1/inventory') && u.includes('search=10123G'))).toBe(true)
+    })
+    m09.unmount()
+
+    // 2. M10 prefills Product ID=1012 and queries product movements for 1012
+    const m10 = renderRoute(
+      '/dashboard/tab/inventory-movements?module=M10&entityType=product&entityId=1012&sku=10123G',
+      'store_manager'
+    )
+    expect(screen.getByText(/Product Movement History: 10123G \(#1012\)/i)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(requestedUrls.some((u) => u.includes('/api/v1/inventory/1012/movements'))).toBe(true)
+    })
+    m10.unmount()
+
+    // 3. M14 prefills both table search and calculator SKU STOCK CODE with 10123G
+    const m14 = renderRoute(
+      '/dashboard/tab/forecasting-planning?module=M14&entityType=product&entityId=1012&sku=10123G',
+      'store_manager'
+    )
+    await waitFor(() => {
+      expect(screen.getAllByDisplayValue('10123G').length).toBeGreaterThanOrEqual(2)
+      expect(
+        requestedUrls.some((u) => u.includes('/api/v1/planner/recommendations') && u.includes('search=10123G'))
+      ).toBe(true)
+    })
+    m14.unmount()
+
+    // 4. M08 prefills SKU search with 10123G, passes search=10123G, and fetches detail by stock_code
+    const m08 = renderRoute(
+      '/dashboard/tab/seasonality-lifecycle?module=M08&entityType=product&entityId=1012&sku=10123G',
+      'store_manager'
+    )
+    expect(screen.getByDisplayValue('10123G')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(
+        requestedUrls.some((u) => u.includes('/api/v1/intelligence/lifecycle') && u.includes('search=10123G'))
+      ).toBe(true)
+      expect(
+        requestedUrls.some((u) => u.includes('/api/v1/intelligence/lifecycle/10123G?by=stock_code'))
+      ).toBe(true)
+      expect(
+        requestedUrls.some((u) => /\/api\/v1\/intelligence\/lifecycle\/1012(\?|$)/.test(u))
+      ).toBe(false)
+    })
+    m08.unmount()
+
+    // 5. Ordinary M09 navigation without context leaves search empty
+    const plainM09 = renderRoute('/dashboard/tab/inventory-movements?module=M09', 'store_manager')
+    expect(screen.queryByDisplayValue('10123G')).not.toBeInTheDocument()
+    plainM09.unmount()
+  })
+
+  it('prevents nested returnTo URLs and clears context back to unfiltered state', async () => {
+    const cleanReturn = sanitizeReturnTo(
+      '/dashboard/tab/inventory-movements?module=M09&entityType=product&entityId=1012&sku=10123G&returnTo=%2Fdashboard%2Ftab%2Fcatalog-suppliers'
+    )
+    expect(cleanReturn).toBe(
+      '/dashboard/tab/inventory-movements?module=M09&entityType=product&entityId=1012&sku=10123G'
+    )
+    expect(
+      buildClearedContextUrl(
+        '/dashboard/tab/inventory-movements',
+        new URLSearchParams('module=M09&entityType=product&entityId=1012&sku=10123G&returnTo=%2Fdashboard')
+      )
+    ).toBe('/dashboard/tab/inventory-movements?module=M09')
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
+      if (url.includes('/api/v1/inventory')) {
+        return new Response(
+          JSON.stringify({
+            items: [],
+            summary: {
+              total_items: 0,
+              total_physical_stock: '0.0000',
+              total_reserved_stock: '0.0000',
+              total_available_stock: '0.0000',
+              total_incoming_stock: '0.0000',
+              total_projected_available_stock: '0.0000',
+            },
+            total: 0,
+            page: 1,
+            page_size: 25,
+            total_pages: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      }
+      return new Response(JSON.stringify({ status: 'healthy', items: [], total: 0 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+
+    renderRoute(
+      '/dashboard/tab/inventory-movements?module=M09&entityType=product&entityId=1012&sku=10123G&returnTo=%2Fdashboard%2Ftab%2Fcatalog-suppliers',
+      'store_manager'
+    )
+    expect(screen.getByDisplayValue('10123G')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Clear Context/i }))
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Clear Context/i })).not.toBeInTheDocument()
+      expect(screen.queryByDisplayValue('10123G')).not.toBeInTheDocument()
+    })
+  })
+
+  it('displays Unpriced (Historical) for zero-priced UCI baseline SKUs and INR price for showcase SKUs in M01', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
+      if (url.includes('/api/v1/products')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                id: 1,
+                stock_code: '10002',
+                description: 'INFLATABLE POLITICAL GLOBE',
+                category_id: null,
+                base_uom: 'unit',
+                current_unit_price: '0.00',
+                currency_code: 'INR',
+                lifecycle_stage: 'Introduction',
+                is_uci_baseline: true,
+                is_active: true,
+                created_at: '2026-12-06T00:00:00Z',
+                updated_at: '2026-12-06T00:00:00Z',
+              },
+              {
+                id: 1012,
+                stock_code: '10123G',
+                description: 'ARMY CAMO WRAPPING TAPE',
+                category_id: 3,
+                base_uom: 'unit',
+                current_unit_price: '119.00',
+                currency_code: 'INR',
+                lifecycle_stage: 'Introduction',
+                is_uci_baseline: true,
+                is_active: true,
+                created_at: '2026-12-06T00:00:00Z',
+                updated_at: '2026-12-06T00:00:00Z',
+              },
+            ],
+            total: 2,
+            page: 1,
+            page_size: 20,
+            total_pages: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      }
+      return new Response(JSON.stringify({ status: 'healthy', items: [], total: 0 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+
+    renderRoute('/dashboard/tab/catalog-suppliers?module=M01', 'store_manager')
+    await waitFor(() => {
+      expect(screen.getByText('Unpriced (Historical)')).toBeInTheDocument()
+      expect(screen.getByText('INR 119.00')).toBeInTheDocument()
+    })
   })
 })

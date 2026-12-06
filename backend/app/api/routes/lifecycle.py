@@ -12,7 +12,7 @@ Exposes:
 """
 
 import logging
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 
@@ -152,12 +152,14 @@ def list_dead_stock(
 )
 def get_product_lifecycle_detail(
     product_id: str,
+    by: Literal["auto", "stock_code", "id"] = Query(default="auto"),
     provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> LifecycleDetailResponse:
     try:
         return lifecycle_service.get_sku_detail(
             product_identifier=product_id,
             provenance=provenance,
+            lookup_by=by,
         )
     except Exception as exc:
         raise _handle_lifecycle_errors(exc) from exc
@@ -170,12 +172,14 @@ def get_product_lifecycle_detail(
 )
 def get_product_lifecycle_history(
     product_id: str,
+    by: Literal["auto", "stock_code", "id"] = Query(default="auto"),
     provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> LifecycleHistoryResponse:
     try:
         return lifecycle_service.get_sku_history(
             product_identifier=product_id,
             provenance=provenance,
+            lookup_by=by,
         )
     except Exception as exc:
         raise _handle_lifecycle_errors(exc) from exc

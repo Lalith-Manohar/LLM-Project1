@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Activity, Download, History, Play, RefreshCw } from 'lucide-react'
 import {
   Badge,
@@ -17,6 +18,8 @@ import {
   TableRow,
 } from '@/components/shared'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
+import { RelatedModulesMenu } from '@/components/shared/RelatedModulesMenu'
+import { parseEntityContext } from '@/utils/contextualNavigation'
 import { getWorkspaceById } from '@/utils/modules'
 import { DiscontinueConfirmModal } from '../components/DiscontinueConfirmModal'
 import { LifecycleSettingsPanel } from '../components/LifecycleSettingsPanel'
@@ -77,6 +80,18 @@ function safeCsvCell(value: unknown): string {
 
 export function ProductLifecycleView() {
   const { activeWorkspace } = useWorkspace()
+  const [searchParams] = useSearchParams()
+  const entityCtx = parseEntityContext(searchParams)
+  const initialContextSku =
+    entityCtx?.valid && entityCtx.entityType === 'product' && entityCtx.sku ? entityCtx.sku : ''
+  const initialTarget: { identifier: number | string; lookupBy: 'stock_code' | 'id' } | null =
+    entityCtx?.valid && entityCtx.entityType === 'product'
+      ? entityCtx.sku
+        ? { identifier: entityCtx.sku, lookupBy: 'stock_code' }
+        : entityCtx.entityId
+          ? { identifier: Number(entityCtx.entityId), lookupBy: 'id' }
+          : null
+      : null
   const workspaceDef = getWorkspaceById(activeWorkspace)
   const isStoreManager = activeWorkspace === 'store_manager'
 
@@ -84,9 +99,33 @@ export function ProductLifecycleView() {
   const [sourceOrigin, setSourceOrigin] = useState<LifecycleSourceFilter>('all')
   const [stageFilter, setStageFilter] = useState<LifecycleStage | ''>('')
   const [dormantOnly, setDormantOnly] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useState(initialContextSku)
   const [page, setPage] = useState(1)
-  const [selectedProductId, setSelectedProductId] = useState<number | null>(null)
+  const [selectedTarget, setSelectedTarget] = useState<{
+    identifier: number | string
+    lookupBy: 'stock_code' | 'id'
+  } | null>(initialTarget)
+  const hadContextRef = useRef(Boolean(entityCtx?.valid && entityCtx.entityType === 'product'))
+
+  useEffect(() => {
+    const isProductCtx = Boolean(entityCtx?.valid && entityCtx.entityType === 'product')
+    if (isProductCtx && entityCtx) {
+      hadContextRef.current = true
+      setActiveTab('portfolio')
+      if (entityCtx.sku) {
+        setSearchQuery(entityCtx.sku)
+        setSelectedTarget({ identifier: entityCtx.sku, lookupBy: 'stock_code' })
+      } else if (entityCtx.entityId) {
+        setSelectedTarget({ identifier: Number(entityCtx.entityId), lookupBy: 'id' })
+      }
+      setPage(1)
+    } else if (hadContextRef.current) {
+      hadContextRef.current = false
+      setSearchQuery('')
+      setSelectedTarget(null)
+      setPage(1)
+    }
+  }, [entityCtx?.valid, entityCtx?.entityType, entityCtx?.entityId, entityCtx?.sku])
   const [discontinueTarget, setDiscontinueTarget] = useState<LifecycleSkuSummary | null>(null)
 
   const [statusBanner, setStatusBanner] = useState<string | null>(null)
@@ -110,7 +149,11 @@ export function ProductLifecycleView() {
   )
 
   const settingsQuery = useLifecycleSettings(activeWorkspace)
-  const detailQuery = useLifecycleSkuDetail(selectedProductId, activeWorkspace)
+  const detailQuery = useLifecycleSkuDetail(
+    selectedTarget?.identifier ?? null,
+    activeWorkspace,
+    selectedTarget?.lookupBy ?? 'auto'
+  )
 
   const {
     evaluateMutation,
@@ -555,11 +598,14 @@ export function ProductLifecycleView() {
                               type="button"
                               variant="outline"
                               size="sm"
-                              onClick={() => setSelectedProductId(item.product_id)}
+                              onClick={() =>
+                                setSelectedTarget({ identifier: item.stock_code, lookupBy: 'stock_code' })
+                              }
                             >
                               <History className="h-3.5 w-3.5" />
                               History
                             </Button>
+                            <RelatedModulesMenu entityType="product" entityId={item.product_id} sku={item.stock_code} />
                             {isStoreManager && item.lifecycle_stage !== 'Discontinued' && (
                               <Button
                                 type="button"
@@ -611,14 +657,14 @@ export function ProductLifecycleView() {
         </Card>
       )}
 
-      {selectedProductId !== null && (
+      {selectedTarget !== null && (
         <Card className="border-l-4 border-l-primary">
           <CardHeader>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <CardTitle className="text-lg">
                   SKU Lifecycle Trajectory &amp; Immutable Snapshots
-                  {selectedDetail && ` — ${selectedDetail.sku.stock_code}`}
+                  {selectedDetail?.sku?.stock_code && ` — ${selectedDetail.sku.stock_code}`}
                 </CardTitle>
                 <CardDescription>
                   {selectedDetail?.classification_explanation || 'Loading trajectory details...'}
@@ -628,7 +674,7 @@ export function ProductLifecycleView() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setSelectedProductId(null)}
+                onClick={() => setSelectedTarget(null)}
               >
                 Close Drawer
               </Button>
@@ -640,7 +686,7 @@ export function ProductLifecycleView() {
                 Loading snapshot history...
               </div>
             ) : (
-              selectedDetail && (
+              selectedDetail?.sku && (
                 <>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="rounded-lg border bg-muted/30 p-3">
@@ -687,7 +733,7 @@ export function ProductLifecycleView() {
                     </div>
                   </div>
 
-                  {selectedDetail.snapshots.length === 0 ? (
+                  {(selectedDetail.snapshots ?? []).length === 0 ? (
                     <div className="rounded-lg border border-dashed bg-muted/40 p-5 text-center text-sm text-muted-foreground">
                       No persisted lifecycle snapshots yet for this SKU. Click <strong>Run Evaluation</strong> to record an immutable snapshot.
                     </div>
@@ -707,7 +753,7 @@ export function ProductLifecycleView() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {selectedDetail.snapshots.map((snap) => (
+                        {(selectedDetail.snapshots ?? []).map((snap) => (
                           <TableRow key={snap.id}>
                             <TableCell className="font-mono">#{snap.id}</TableCell>
                             <TableCell className="font-mono text-xs">

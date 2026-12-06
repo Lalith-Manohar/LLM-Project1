@@ -18,11 +18,13 @@ Covers all DDR-08 & DDR-10 requirements:
 
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Optional
 import pytest
+from fastapi import Header
 from fastapi.testclient import TestClient
 
 from app.core.interfaces import InMemoryAlertPublisher, InMemoryAuditLogger
-from app.core.provenance import RequestProvenance
+from app.core.provenance import RequestProvenance, get_request_provenance, normalize_workspace_header
 from app.main import app
 from app.repositories.lifecycle_repository import (
     HybridLifecycleRepository,
@@ -515,6 +517,21 @@ class TestM08BusinessLogic:
             )
 
 
+def _synthetic_provenance(
+    x_nexora_workspace: Optional[str] = Header(default="store_manager", alias="X-NEXORA-Workspace"),
+    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    x_nexora_operator: Optional[str] = Header(default=None, alias="X-NEXORA-Operator-Ref"),
+) -> RequestProvenance:
+    ws = normalize_workspace_header(x_nexora_workspace) or "store_manager"
+    return RequestProvenance(
+        selected_workspace=ws,
+        action_source="API",
+        operator_ref=x_nexora_operator,
+        correlation_id=(x_correlation_id or "test-corr"),
+        demo_user_key="demo_store_manager",
+    )
+
+
 class TestM08LifecycleEndpoints:
     """FastAPI HTTP integration tests for M08 routes."""
 
@@ -523,7 +540,11 @@ class TestM08LifecycleEndpoints:
         repo, audit, alerts, _, today = _build_test_fixture()
         monkeypatch.setattr(lifecycle_service, "_repository", repo)
         monkeypatch.setattr(lifecycle_service, "_alerts", alerts)
-        return TestClient(app), repo, audit, alerts, today
+        app.dependency_overrides[get_request_provenance] = _synthetic_provenance
+        try:
+            yield TestClient(app), repo, audit, alerts, today
+        finally:
+            app.dependency_overrides.pop(get_request_provenance, None)
 
     def test_portfolio_detail_history_and_404(self, client_with_isolated_m08):
         client, _, _, _, _ = client_with_isolated_m08

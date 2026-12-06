@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.db.session import get_db
 from app.main import app
+from app.models.demo_user import DemoUser
 from app.services.audit_service import AuditService, OutboxWorker
 from app.services.contracts import AuditEventPayload
 from tests.test_stage_b1_6_sys02_audit_and_worker import _sqlite_audit_session_factory
@@ -65,6 +66,38 @@ def test_sys02_history_and_outbox_endpoints_auth_filtering_pagination_and_redact
             ),
         )
 
+    engine = SessionLocal.kw["bind"]
+    DemoUser.__table__.create(bind=engine, checkfirst=True)
+    with SessionLocal() as s, s.begin():
+        s.add_all(
+            [
+                DemoUser(
+                    id=1,
+                    user_key="demo_store_manager",
+                    display_name="Store Manager (Admin)",
+                    access_level="store_manager",
+                    assigned_workspace="store_manager",
+                    is_active=True,
+                ),
+                DemoUser(
+                    id=2,
+                    user_key="demo_inventory_staff",
+                    display_name="Inventory Staff",
+                    access_level="inventory_staff",
+                    assigned_workspace="inventory_staff",
+                    is_active=True,
+                ),
+                DemoUser(
+                    id=3,
+                    user_key="demo_finance_staff",
+                    display_name="Finance Staff",
+                    access_level="finance_staff",
+                    assigned_workspace="finance_staff",
+                    is_active=True,
+                ),
+            ]
+        )
+
     # Deliver only the first outbox row so we have both delivered and pending rows
     worker.claim_and_deliver_one(SessionLocal)
 
@@ -78,20 +111,32 @@ def test_sys02_history_and_outbox_endpoints_auth_filtering_pagination_and_redact
     app.dependency_overrides[get_db] = _override_db
     try:
         with TestClient(app) as client:
-            # 1. Non-store_manager or omitted workspace header is rejected with 403
+            # 1. Non-store_manager or omitted workspace/demo-user header is rejected with 403
             assert client.get("/api/v1/history").status_code == 403
             assert client.get("/api/v1/history/outbox").status_code == 403
-            forbidden = client.get("/api/v1/history", headers={"X-NEXORA-Workspace": "inventory_staff"})
+            assert client.get("/api/v1/history", headers={"X-NEXORA-Workspace": "store_manager"}).status_code == 403
+            forbidden = client.get(
+                "/api/v1/history",
+                headers={"X-NEXORA-Workspace": "inventory_staff", "X-NEXORA-Demo-User": "demo_inventory_staff"},
+            )
             assert forbidden.status_code == 403
-            forbidden_outbox = client.get("/api/v1/history/outbox", headers={"X-NEXORA-Workspace": "finance_staff"})
+            forbidden_outbox = client.get(
+                "/api/v1/history/outbox",
+                headers={"X-NEXORA-Workspace": "finance_staff", "X-NEXORA-Demo-User": "demo_finance_staff"},
+            )
             assert forbidden_outbox.status_code == 403
 
+            mgr_headers = {
+                "X-NEXORA-Workspace": "store_manager",
+                "X-NEXORA-Demo-User": "demo_store_manager",
+            }
+
             # 2. Immutability: no write/delete methods allowed
-            assert client.post("/api/v1/history", headers={"X-NEXORA-Workspace": "store_manager"}).status_code == 405
-            assert client.delete("/api/v1/history", headers={"X-NEXORA-Workspace": "store_manager"}).status_code == 405
+            assert client.post("/api/v1/history", headers=mgr_headers).status_code == 405
+            assert client.delete("/api/v1/history", headers=mgr_headers).status_code == 405
 
             # 3. Store Manager query returns real records with redacted sensitive fields
-            resp = client.get("/api/v1/history?limit=1&offset=0", headers={"X-NEXORA-Workspace": "store_manager"})
+            resp = client.get("/api/v1/history?limit=1&offset=0", headers=mgr_headers)
             assert resp.status_code == 200
             body = resp.json()
             assert body["total"] == 2
@@ -99,7 +144,7 @@ def test_sys02_history_and_outbox_endpoints_auth_filtering_pagination_and_redact
             assert "Uninstrumented actions" in body["coverage_notice"]
 
             # Filter by module=M09 and check redaction
-            m09_resp = client.get("/api/v1/history?module=M09", headers={"X-NEXORA-Workspace": "store_manager"})
+            m09_resp = client.get("/api/v1/history?module=M09", headers=mgr_headers)
             assert m09_resp.status_code == 200
             m09_items = m09_resp.json()["items"]
             assert len(m09_items) == 1
@@ -108,7 +153,7 @@ def test_sys02_history_and_outbox_endpoints_auth_filtering_pagination_and_redact
             assert m09_items[0]["operator_ref"] == "inv-op-1"
 
             # 4. Outbox endpoint returns status_counts, redacted payload, and manual_replay_enabled=False
-            outbox_resp = client.get("/api/v1/history/outbox", headers={"X-NEXORA-Workspace": "store_manager"})
+            outbox_resp = client.get("/api/v1/history/outbox", headers=mgr_headers)
             assert outbox_resp.status_code == 200
             outbox_body = outbox_resp.json()
             assert outbox_body["manual_replay_enabled"] is False
@@ -116,7 +161,7 @@ def test_sys02_history_and_outbox_endpoints_auth_filtering_pagination_and_redact
             assert outbox_body["status_counts"]["pending"] == 1
             pending_only = client.get(
                 "/api/v1/history/outbox?status=pending",
-                headers={"X-NEXORA-Workspace": "store_manager"},
+                headers=mgr_headers,
             )
             assert pending_only.status_code == 200
             assert pending_only.json()["total"] == 1

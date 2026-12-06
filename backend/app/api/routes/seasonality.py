@@ -3,12 +3,18 @@
 from datetime import date
 from decimal import Decimal
 import logging
-from typing import Optional
+from typing import Iterator, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
 
 from app.core.provenance import RequestProvenance, get_request_provenance
-from app.repositories.analytics_repository import AnalyticsDataUnavailableError
+from app.db.session import get_session_factory
+from app.repositories.analytics_repository import (
+    AnalyticsDataUnavailableError,
+    SqlAlchemyAnalyticsRepository,
+    analytics_repository,
+)
 from app.schemas.analytics import SourceOriginFilter
 from app.schemas.seasonality import (
     SeasonalityCompareResponse,
@@ -18,12 +24,35 @@ from app.schemas.seasonality import (
 )
 from app.services.seasonality_service import (
     DEFAULT_SURGE_THRESHOLD,
+    SeasonalityService,
     SeasonalityValidationError,
     seasonality_service,
 )
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/intelligence/seasonality", tags=["M07 Seasonal Demand Calendar"])
+
+
+def _get_optional_db() -> Iterator[Optional[Session]]:
+    session: Optional[Session] = None
+    try:
+        session = get_session_factory()()
+    except Exception:
+        session = None
+    try:
+        yield session
+    finally:
+        if session is not None:
+            session.close()
+
+
+def _resolve_seasonality_service(db: Optional[Session]) -> SeasonalityService:
+    # Preserve unit tests that monkeypatch seasonality_service._repo directly.
+    if seasonality_service._repo is not analytics_repository or db is None:
+        return seasonality_service
+    return SeasonalityService(
+        repository=SqlAlchemyAnalyticsRepository(db, uci_fallback=analytics_repository)
+    )
 
 
 def _handle_seasonality_errors(exc: Exception) -> HTTPException:
@@ -56,9 +85,10 @@ def get_day_of_week(
     stock_code: Optional[str] = Query(default=None),
     category_id: Optional[int] = Query(default=None, ge=1),
     _provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Optional[Session] = Depends(_get_optional_db),
 ) -> SeasonalityDayOfWeekResponse:
     try:
-        return seasonality_service.get_day_of_week(
+        return _resolve_seasonality_service(db).get_day_of_week(
             source_origin=source_origin,
             start_date=start_date,
             end_date=end_date,
@@ -81,9 +111,10 @@ def get_heatmap(
     stock_code: Optional[str] = Query(default=None),
     category_id: Optional[int] = Query(default=None, ge=1),
     _provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Optional[Session] = Depends(_get_optional_db),
 ) -> SeasonalityHeatmapResponse:
     try:
-        return seasonality_service.get_heatmap(
+        return _resolve_seasonality_service(db).get_heatmap(
             source_origin=source_origin,
             start_date=start_date,
             end_date=end_date,
@@ -107,9 +138,10 @@ def get_monthly(
     category_id: Optional[int] = Query(default=None, ge=1),
     surge_threshold: Decimal = Query(default=DEFAULT_SURGE_THRESHOLD, gt=Decimal("0.00")),
     _provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Optional[Session] = Depends(_get_optional_db),
 ) -> SeasonalityMonthlyResponse:
     try:
-        return seasonality_service.get_monthly(
+        return _resolve_seasonality_service(db).get_monthly(
             source_origin=source_origin,
             start_date=start_date,
             end_date=end_date,
@@ -135,9 +167,10 @@ def get_compare(
     stock_code: Optional[str] = Query(default=None),
     category_id: Optional[int] = Query(default=None, ge=1),
     _provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Optional[Session] = Depends(_get_optional_db),
 ) -> SeasonalityCompareResponse:
     try:
-        return seasonality_service.get_compare(
+        return _resolve_seasonality_service(db).get_compare(
             period_a_start=period_a_start,
             period_a_end=period_a_end,
             period_b_start=period_b_start,

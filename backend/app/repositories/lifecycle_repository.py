@@ -198,7 +198,11 @@ class LifecycleRepositoryProtocol(Protocol):
     ) -> List[ProductLifecycleRecord]:
         ...
 
-    def get_product(self, identifier: Union[int, str]) -> Optional[ProductLifecycleRecord]:
+    def get_product(
+        self,
+        identifier: Union[int, str],
+        lookup_by: Literal["auto", "stock_code", "id"] = "auto",
+    ) -> Optional[ProductLifecycleRecord]:
         ...
 
     def get_snapshots(self, product_id: int) -> List[LifecycleSnapshotRecord]:
@@ -410,13 +414,20 @@ class HybridLifecycleRepository:
             items.sort(key=lambda p: p.product_id)
             return items
 
-    def get_product(self, identifier: Union[int, str]) -> Optional[ProductLifecycleRecord]:
+    def get_product(
+        self,
+        identifier: Union[int, str],
+        lookup_by: Literal["auto", "stock_code", "id"] = "auto",
+    ) -> Optional[ProductLifecycleRecord]:
         self._ensure_uci_loaded()
         with self._lock:
-            if isinstance(identifier, int):
-                return self._products_by_id.get(identifier)
+            if isinstance(identifier, int) or lookup_by == "id":
+                if isinstance(identifier, int):
+                    return self._products_by_id.get(identifier)
+                cleaned_id = str(identifier).strip()
+                return self._products_by_id.get(int(cleaned_id)) if cleaned_id.isdigit() else None
             cleaned = identifier.strip()
-            if cleaned.isdigit():
+            if lookup_by == "auto" and cleaned.isdigit():
                 by_id = self._products_by_id.get(int(cleaned))
                 if by_id is not None:
                     return by_id
@@ -777,13 +788,17 @@ class SqlAlchemyLifecycleRepository:
         sales_map = self._load_daily_sales_map([int(r.id) for r in rows])
         return [self._build_product_record(r, sales_map.get(int(r.id), {})) for r in rows]
 
-    def get_product(self, identifier: Union[int, str]) -> Optional[ProductLifecycleRecord]:
+    def get_product(
+        self,
+        identifier: Union[int, str],
+        lookup_by: Literal["auto", "stock_code", "id"] = "auto",
+    ) -> Optional[ProductLifecycleRecord]:
         from sqlalchemy import select
         from app.models.category import Category
         from app.models.inventory import Inventory
         from app.models.product import Product
 
-        stmt = (
+        base_stmt = (
             select(
                 Product.id,
                 Product.stock_code,
@@ -800,11 +815,24 @@ class SqlAlchemyLifecycleRepository:
             .outerjoin(Category, Product.category_id == Category.id)
             .outerjoin(Inventory, Inventory.product_id == Product.id)
         )
-        if isinstance(identifier, int):
-            stmt = stmt.where(Product.id == identifier)
+        row = None
+        if isinstance(identifier, int) or lookup_by == "id":
+            if isinstance(identifier, int):
+                row = self._session.execute(base_stmt.where(Product.id == identifier)).first()
+            else:
+                cleaned_id = str(identifier).strip()
+                if cleaned_id.isdigit():
+                    row = self._session.execute(base_stmt.where(Product.id == int(cleaned_id))).first()
+        elif lookup_by == "stock_code":
+            row = self._session.execute(
+                base_stmt.where(Product.stock_code == str(identifier).strip())
+            ).first()
         else:
-            stmt = stmt.where(Product.stock_code == str(identifier).strip())
-        row = self._session.execute(stmt).first()
+            cleaned = str(identifier).strip()
+            if cleaned.isdigit():
+                row = self._session.execute(base_stmt.where(Product.id == int(cleaned))).first()
+            if row is None:
+                row = self._session.execute(base_stmt.where(Product.stock_code == cleaned)).first()
         if row is None:
             return None
         sales_map = self._load_daily_sales_map([int(row.id)])

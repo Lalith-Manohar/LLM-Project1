@@ -83,11 +83,21 @@ class DemoUserService:
             ).scalar_one()
         )
 
-    def ensure_default_demo_users(self, db: Session) -> None:
-        existing = int(db.execute(select(func.count()).select_from(DemoUser)).scalar_one())
-        if existing > 0:
-            return
+    def ensure_default_demo_users(self, db: Session, *, commit: bool = True) -> tuple[int, int]:
+        existing_keys = {
+            row[0]
+            for row in db.execute(
+                select(DemoUser.user_key).where(
+                    DemoUser.user_key.in_([item[0] for item in DEFAULT_DEMO_USERS])
+                )
+            ).all()
+        }
+        created = 0
+        skipped = 0
         for key, name, level, ws in DEFAULT_DEMO_USERS:
+            if key in existing_keys:
+                skipped += 1
+                continue
             db.add(
                 DemoUser(
                     user_key=key,
@@ -97,7 +107,12 @@ class DemoUserService:
                     is_active=True,
                 )
             )
-        db.commit()
+            created += 1
+        if created > 0 and commit:
+            db.commit()
+        elif created > 0:
+            db.flush()
+        return created, skipped
 
     def list_users(
         self, db: Session, *, active_only: bool = False, seed_if_empty: bool = True

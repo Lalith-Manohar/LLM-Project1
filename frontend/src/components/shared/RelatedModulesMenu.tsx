@@ -12,12 +12,14 @@ import {
 interface RelatedModulesMenuProps {
   entityType: EntityType
   entityId: string | number
+  sku?: string
   className?: string
 }
 
 export function RelatedModulesMenu({
   entityType,
   entityId,
+  sku,
   className,
 }: RelatedModulesMenuProps) {
   const { activeWorkspace } = useWorkspace()
@@ -62,6 +64,7 @@ export function RelatedModulesMenu({
                     moduleId: dest.moduleId,
                     entityType,
                     entityId,
+                    sku,
                     returnTo: currentPath,
                   })
                 )
