@@ -8,6 +8,7 @@ import pytest
 from fastapi import Header
 from fastapi.testclient import TestClient
 
+from app.core.provenance import RequestProvenance, normalize_workspace_header
 from app.db.session import get_db
 from app.main import app
 from tests.demo_user_helpers import LegacyAuthorizedTestClient, make_demo_user_db_override
