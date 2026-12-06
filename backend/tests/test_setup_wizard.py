@@ -1,5 +1,6 @@
 """Tests for MySQL First-Time Setup Wizard & DB-unavailable 503 handling."""
 
+import os
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
@@ -97,16 +98,40 @@ def test_setup_create_database_requires_confirmation_and_configure_writes_env(tm
     assert ok_create.json()["created"] is True
     assert any("CREATE DATABASE `nexora`" in s for s in executed_sql)
 
-    # Configure writes .env without returning password
-    monkeypatch.setattr(setup_service, "_connect_mysql", lambda *a, **k: FakeConn(exists=True))
-    cfg = client.post(
-        "/api/v1/setup/configure",
-        json={"host": "localhost", "port": 3306, "user": "root", "password": "p@ss#1", "database_name": "nexora"},
+    # Configure writes .env without returning password (restore global settings/env afterward)
+    from app.core.config import settings
+    orig_settings = (
+        settings.DB_HOST,
+        settings.DB_PORT,
+        settings.DB_USER,
+        settings.DB_PASSWORD,
+        settings.DB_NAME,
     )
-    assert cfg.status_code == 200
-    assert "p@ss#1" not in cfg.text
-    assert env_path.exists()
-    assert "DB_NAME=nexora" in env_path.read_text(encoding="utf-8")
+    orig_env = {k: os.environ.get(k) for k in ("DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_NAME")}
+    try:
+        monkeypatch.setattr(setup_service, "_connect_mysql", lambda *a, **k: FakeConn(exists=True))
+        cfg = client.post(
+            "/api/v1/setup/configure",
+            json={"host": "localhost", "port": 3306, "user": "root", "password": "p@ss#1", "database_name": "nexora"},
+        )
+        assert cfg.status_code == 200
+        assert "p@ss#1" not in cfg.text
+        assert env_path.exists()
+        assert "DB_NAME=nexora" in env_path.read_text(encoding="utf-8")
+    finally:
+        (
+            settings.DB_HOST,
+            settings.DB_PORT,
+            settings.DB_USER,
+            settings.DB_PASSWORD,
+            settings.DB_NAME,
+        ) = orig_settings
+        for k, v in orig_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        setup_service.reset_engine()
 
 
 def test_setup_rejects_non_local_clients():
@@ -194,6 +219,7 @@ def test_uci_baseline_init_empty_complete_partial_and_repeated(
         "ensure_uci_baseline_initialized",
         lambda: called.append(1) or {"status": "already_complete", "created": 0, "skipped": 5105, "excluded": 0},
     )
+    monkeypatch.setattr(setup_service, "ensure_guest_customer_initialized", lambda: None)
     mig = setup_service.run_migrations()
     assert mig.migrated is True
     assert len(called) == 1

@@ -52,7 +52,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 1 — Retail Foundation',
     description: 'Vendor directory, supplier-product mappings, and hierarchical lead times.',
     visibleIn: ['store_manager', 'inventory_staff', 'purchase_manager'],
-    status: 'partial',
+    status: 'completed',
   },
   {
     id: 'M03',
@@ -60,7 +60,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 1 — Retail Foundation',
     description: 'Manual customer directory, billing/shipping contacts, and soft status control.',
     visibleIn: ['store_manager', 'finance_staff'],
-    status: 'partial',
+    status: 'completed',
   },
   {
     id: 'M04',
@@ -132,7 +132,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 4 — AI & Predictive Intelligence',
     description: '7/15/30/90-day multi-horizon ML inference and planned B2B operational demand pipelines.',
     visibleIn: ['store_manager', 'inventory_staff', 'purchase_manager', 'finance_staff'],
-    status: 'partial',
+    status: 'completed',
   },
   {
     id: 'M13',
@@ -148,7 +148,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 4 — AI & Predictive Intelligence',
     description: 'Supplier lead-time demand risk classification (CRITICAL/ELEVATED/SAFE/UNAVAILABLE).',
     visibleIn: ['store_manager', 'inventory_staff', 'purchase_manager'],
-    status: 'partial',
+    status: 'completed',
   },
   {
     id: 'M15',
@@ -164,7 +164,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 5 — Business Operations',
     description: 'Customer return intake (excess_stock vs defective/damaged) and over-return capping.',
     visibleIn: ['store_manager', 'inventory_staff', 'finance_staff'],
-    status: 'placeholder',
+    status: 'completed',
   },
   {
     id: 'M17',
@@ -172,7 +172,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 5 — Business Operations',
     description: 'Immutable INR invoices, centralized tax snapshots, manual payments, credit notes, and refunds.',
     visibleIn: ['store_manager', 'finance_staff'],
-    status: 'placeholder',
+    status: 'completed',
   },
   {
     id: 'M18',

@@ -391,6 +391,64 @@ class TestM12AndM14Isolated(unittest.TestCase):
         self.assertEqual(b3["evaluated_skus"], 3)
         self.assertEqual(b3["failures"], ["SKU-SAFE: simulated failure"])
 
+    def test_m14_pagination_stable_ranking_filtering_and_lazy_unavailable_evaluation(self):
+        from unittest.mock import patch
+        from app.services.planner_service import planner_service
+
+        # Page 1 (size 2) and Page 2 (size 2) must cover all 3 SKUs in stable urgency order
+        p1 = self.client.get(
+            "/api/v1/planner/recommendations?horizon_days=30&page=1&page_size=2",
+            headers={"X-NEXORA-Workspace": "store_manager"},
+        )
+        self.assertEqual(p1.status_code, 200)
+        b1 = p1.json()
+        self.assertEqual(b1["total"], 3)
+        self.assertEqual(b1["total_pages"], 2)
+        self.assertEqual(len(b1["items"]), 2)
+
+        p2 = self.client.get(
+            "/api/v1/planner/recommendations?horizon_days=30&page=2&page_size=2",
+            headers={"X-NEXORA-Workspace": "store_manager"},
+        )
+        self.assertEqual(p2.status_code, 200)
+        b2 = p2.json()
+        self.assertEqual(len(b2["items"]), 1)
+
+        combined_codes = [i["stock_code"] for i in b1["items"]] + [i["stock_code"] for i in b2["items"]]
+        self.assertEqual(len(combined_codes), 3)
+        self.assertEqual(set(combined_codes), {"SKU-CRIT", "SKU-UNAVAIL", "SKU-SAFE"})
+
+        # Filtered by risk_status=UNAVAILABLE and search
+        unavail_resp = self.client.get(
+            "/api/v1/planner/recommendations?horizon_days=30&risk_status=UNAVAILABLE&search=UNAVAIL",
+            headers={"X-NEXORA-Workspace": "store_manager"},
+        )
+        self.assertEqual(unavail_resp.status_code, 200)
+        self.assertEqual([i["stock_code"] for i in unavail_resp.json()["items"]], ["SKU-UNAVAIL"])
+
+        # Empty results
+        empty_resp = self.client.get(
+            "/api/v1/planner/recommendations?horizon_days=30&search=NON_EXISTENT_SKU_XYZ",
+            headers={"X-NEXORA-Workspace": "store_manager"},
+        )
+        self.assertEqual(empty_resp.status_code, 200)
+        self.assertEqual(empty_resp.json()["total"], 0)
+        self.assertEqual(empty_resp.json()["items"], [])
+        self.assertEqual(empty_resp.json()["total_pages"], 1)
+
+        # Verify off-page UNAVAILABLE SKUs do NOT trigger evaluate_single_product (page=2 only has SAFE)
+        with patch.object(
+            planner_service,
+            "evaluate_single_product",
+            wraps=planner_service.evaluate_single_product,
+        ) as eval_spy:
+            p2_only = self.client.get(
+                "/api/v1/planner/recommendations?horizon_days=30&page=2&page_size=2",
+                headers={"X-NEXORA-Workspace": "store_manager"},
+            )
+            self.assertEqual(p2_only.status_code, 200)
+            evaluated_codes = [call.kwargs["product"].stock_code for call in eval_spy.call_args_list]
+            self.assertNotIn("SKU-UNAVAIL", evaluated_codes)
 
 if __name__ == "__main__":
     unittest.main()

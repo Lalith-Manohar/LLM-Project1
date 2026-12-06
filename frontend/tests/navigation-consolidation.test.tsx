@@ -108,8 +108,8 @@ describe('NEXORA Five-Group / Eleven-Tab Navigation Consolidation', () => {
     expect(screen.getByRole('heading', { name: /^M11\s+—\s+Purchase Planning & Procurement/i })).toBeInTheDocument()
   })
 
-  it('keeps all 6 placeholders accessible in authorized workspaces and preserves legacy /dashboard/M01..M18 routes', () => {
-    const placeholders = [
+  it('keeps M07, M13, M15, M16, M17, and M18 accessible as implemented views in authorized workspaces and preserves legacy /dashboard/M01..M18 routes', () => {
+    const implementedModules = [
       { tab: 'seasonality-lifecycle', id: 'M07' },
       { tab: 'business-insights', id: 'M13' },
       { tab: 'anomaly-detection', id: 'M15' },
@@ -117,12 +117,12 @@ describe('NEXORA Five-Group / Eleven-Tab Navigation Consolidation', () => {
       { tab: 'finance', id: 'M17' },
       { tab: 'shipping-delivery', id: 'M18' },
     ]
-    for (const p of placeholders) {
-      const view = renderAt(`/dashboard/tab/${p.tab}?module=${p.id}`, 'store_manager')
+    for (const mod of implementedModules) {
+      const view = renderAt(`/dashboard/tab/${mod.tab}?module=${mod.id}`, 'store_manager')
       expect(
-        screen.queryByText(`Module implementation will be provided by the ${p.id} development team.`)
+        screen.queryByText(`Module implementation will be provided by the ${mod.id} development team.`)
       ).not.toBeInTheDocument()
-      expect(screen.getAllByRole('heading').length).toBeGreaterThan(0)
+      expect(screen.getAllByText(new RegExp(mod.id, 'i')).length).toBeGreaterThan(0)
       view.unmount()
     }
 

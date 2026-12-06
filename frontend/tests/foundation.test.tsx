@@ -134,10 +134,13 @@ describe('NEXORA Shared Frontend Skeleton', () => {
     const foundationIds = CORE_MODULES.filter((m) => m.status === 'foundation').map((m) => m.id)
     const placeholderIds = CORE_MODULES.filter((m) => m.status === 'placeholder').map((m) => m.id)
 
-    expect(CORE_MODULES).toHaveLength(18)
+    expect(completedIds).toEqual([
+      'M01', 'M02', 'M03', 'M04', 'M05', 'M06', 'M07', 'M08', 'M09',
+      'M10', 'M11', 'M12', 'M13', 'M14', 'M15', 'M16', 'M17',
+    ])
+    expect(partialIds).toEqual(['M18'])
     expect(foundationIds).toEqual([])
-    expect(placeholderIds).toEqual(['M16', 'M17'])
-    expect(completedIds.length + partialIds.length + placeholderIds.length).toBe(18)
+    expect(placeholderIds).toEqual([])
 
     for (const mod of CORE_MODULES) {
       const view = renderApp(`/dashboard/${mod.id}`, 'store_manager')
@@ -151,7 +154,7 @@ describe('NEXORA Shared Frontend Skeleton', () => {
         expect(screen.getByRole('heading', { name: 'Stock Movement Tracking' })).toBeInTheDocument()
       } else if (mod.id === 'M11') {
         expect(screen.getByRole('heading', { name: /^M11\s+—\s+Purchase Planning & Procurement/i })).toBeInTheDocument()
-      } else if (mod.status === 'completed' || mod.status === 'partial' || mod.id === 'M16' || mod.id === 'M17') {
+      } else if (mod.status === 'completed' || mod.status === 'partial') {
         expect(
           screen.getByRole('heading', { name: new RegExp(`^${mod.id}\\s+—\\s+${mod.name}`) })
         ).toBeInTheDocument()
@@ -170,9 +173,9 @@ describe('NEXORA Shared Frontend Skeleton', () => {
     expect(screen.getByText('11 workflows available in this workspace')).toBeInTheDocument()
     expect(screen.getByText('Products')).toBeInTheDocument()
     expect(screen.getByText('Net Sales (INR)')).toBeInTheDocument()
-    expect(screen.getAllByText(/Completed/).length).toBeGreaterThanOrEqual(8)
-    expect(screen.getAllByText(/Partial/).length).toBeGreaterThanOrEqual(4)
-    expect(screen.getAllByText(/Planned/).length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByText(/Completed/).length).toBeGreaterThanOrEqual(17)
+    expect(screen.getAllByText(/Partial/).length).toBeGreaterThanOrEqual(1)
+    expect(screen.queryAllByText(/Planned/)).toHaveLength(0)
   })
 
   it('renders header global search, notifications panel, and User Management scaffold', () => {

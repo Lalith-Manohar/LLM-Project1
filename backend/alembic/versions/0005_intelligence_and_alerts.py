@@ -450,6 +450,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.drop_constraint("fk_al_po", "alerts", type_="foreignkey")
     op.drop_index("idx_alerts_po", table_name="alerts")
     op.drop_index("idx_alerts_dedup_history", table_name="alerts")
     op.drop_index("idx_alerts_module_prod", table_name="alerts")
@@ -458,6 +459,7 @@ def downgrade() -> None:
 
     op.drop_index("idx_ae_ref", table_name="anomaly_events")
     op.drop_index("idx_ae_severity", table_name="anomaly_events")
+    op.drop_constraint("fk_ae_product", "anomaly_events", type_="foreignkey")
     op.drop_index("idx_ae_product_date", table_name="anomaly_events")
     op.drop_index("idx_ae_type_date", table_name="anomaly_events")
     op.drop_table("anomaly_events")
@@ -466,6 +468,7 @@ def downgrade() -> None:
     op.drop_table("product_lifecycle_state")
 
     op.drop_index("idx_pls_stage_eval", table_name="product_lifecycle_snapshots")
+    op.drop_constraint("fk_pls_product", "product_lifecycle_snapshots", type_="foreignkey")
     op.drop_index("idx_pls_product_eval", table_name="product_lifecycle_snapshots")
     op.drop_table("product_lifecycle_snapshots")
 
@@ -477,6 +480,7 @@ def downgrade() -> None:
     op.drop_index("idx_dq_status_time", table_name="demand_quarantine")
     op.drop_table("demand_quarantine")
 
+    op.drop_constraint("fk_fc_model_run", "forecasts", type_="foreignkey")
     op.drop_index("idx_forecast_run", table_name="forecasts")
     op.drop_index("idx_forecast_lookup", table_name="forecasts")
     op.drop_table("forecasts")

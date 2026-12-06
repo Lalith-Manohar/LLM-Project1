@@ -410,19 +410,24 @@ def downgrade() -> None:
     op.drop_index("idx_por_po_time", table_name="purchase_order_receipts")
     op.drop_table("purchase_order_receipts")
 
+    op.drop_constraint("fk_poa_po", "purchase_order_approvals", type_="foreignkey")
     op.drop_index("idx_poa_po_time", table_name="purchase_order_approvals")
     op.drop_table("purchase_order_approvals")
 
+    op.drop_constraint("fk_poi_product", "purchase_order_items", type_="foreignkey")
     op.drop_index("idx_poi_product", table_name="purchase_order_items")
     op.drop_table("purchase_order_items")
 
+    op.drop_constraint("fk_po_supplier", "purchase_orders", type_="foreignkey")
     op.drop_index("idx_po_split_window", table_name="purchase_orders")
     op.drop_index("idx_po_status_supplier", table_name="purchase_orders")
     op.drop_table("purchase_orders")
 
+    op.drop_constraint("fk_ti_product", "transaction_items", type_="foreignkey")
     op.drop_index("idx_ti_product", table_name="transaction_items")
     op.drop_table("transaction_items")
 
+    op.drop_constraint("fk_trans_customer", "transactions", type_="foreignkey")
     op.drop_index("idx_trans_customer", table_name="transactions")
     op.drop_index("idx_trans_country", table_name="transactions")
     op.drop_index("idx_trans_fulfillment", table_name="transactions")

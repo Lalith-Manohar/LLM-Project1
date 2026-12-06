@@ -8,7 +8,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import require_destructive_mysql_test_url, settings
@@ -29,6 +29,17 @@ def _alembic_config(db_url: str) -> Config:
     cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
     cfg.set_main_option("sqlalchemy.url", db_url)
     return cfg
+
+
+def _assert_mysql_check_violation(
+    exc_info: pytest.ExceptionInfo[BaseException], constraint_names: str | tuple[str, ...]
+) -> None:
+    """Verify the driver exception is MySQL 8 error 3819 for an expected CHECK constraint."""
+    orig = getattr(exc_info.value, "orig", None)
+    assert orig is not None and getattr(orig, "args", None), f"Missing DBAPI error details: {exc_info.value}"
+    assert orig.args[0] == 3819, f"Expected MySQL error 3819, got {orig.args[0]}: {orig}"
+    expected = (constraint_names,) if isinstance(constraint_names, str) else constraint_names
+    assert any(name in str(orig) for name in expected), f"Expected one of {expected!r} in {orig!r}"
 
 
 def test_mysql_alembic_upgrade_downgrade_and_schema_invariants():
@@ -95,7 +106,7 @@ def test_mysql_alembic_upgrade_downgrade_and_schema_invariants():
                 session.flush()
 
         # Negative price CHECK constraint must hold on MySQL >= 8.0.16
-        with pytest.raises(IntegrityError):
+        with pytest.raises((IntegrityError, OperationalError)) as price_exc:
             with session.begin_nested():
                 session.add(
                     Product(
@@ -105,6 +116,7 @@ def test_mysql_alembic_upgrade_downgrade_and_schema_invariants():
                     )
                 )
                 session.flush()
+        _assert_mysql_check_violation(price_exc, "chk_products_price_nonneg")
 
         # AuditOutbox retry_count <= max_retries CHECK constraint
         outbox = AuditOutbox(
@@ -118,7 +130,7 @@ def test_mysql_alembic_upgrade_downgrade_and_schema_invariants():
         session.flush()
 
     # Verify rollback atomicity when inventory insert fails
-    with pytest.raises(IntegrityError):
+    with pytest.raises((IntegrityError, OperationalError)) as inv_exc:
         with Session.begin() as session:
             bad_prod = Product(stock_code="SKU-ROLLBACK", description="Rollback check")
             session.add(bad_prod)
@@ -127,6 +139,7 @@ def test_mysql_alembic_upgrade_downgrade_and_schema_invariants():
                 text("INSERT INTO inventory (product_id, current_quantity) VALUES (:pid, -1.0000)"),
                 {"pid": bad_prod.id},
             )
+    _assert_mysql_check_violation(inv_exc, ("chk_inv_phys_nonneg", "chk_inv_avail_nonneg"))
 
     with Session() as session:
         assert session.query(Product).filter_by(stock_code="SKU-ROLLBACK").first() is None

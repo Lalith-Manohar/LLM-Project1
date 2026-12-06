@@ -9,7 +9,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import require_destructive_mysql_test_url, settings
@@ -256,7 +256,7 @@ def test_mysql_check_constraints_and_for_update_fractional_transition(mysql_sess
         assert updated.allow_fractional_qty is False
 
         # Enforced MySQL 8.0.16+ CHECK constraint on negative price
-        with pytest.raises(IntegrityError):
+        with pytest.raises((IntegrityError, OperationalError)) as price_exc:
             db.execute(
                 text(
                     "INSERT INTO products (stock_code, description, current_unit_price) "
@@ -264,4 +264,8 @@ def test_mysql_check_constraints_and_for_update_fractional_transition(mysql_sess
                 )
             )
             db.flush()
+        orig = getattr(price_exc.value, "orig", None)
+        assert orig is not None and getattr(orig, "args", None)
+        assert orig.args[0] == 3819
+        assert "chk_products_price_nonneg" in str(orig)
         db.rollback()

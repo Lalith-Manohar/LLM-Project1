@@ -11,7 +11,7 @@ from decimal import Decimal
 import logging
 import math
 import threading
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import uuid
 
 from sqlalchemy import func, select, text
@@ -132,28 +132,7 @@ class PlannerService:
         }
 
     @staticmethod
-    def _resolve_supplier_lead_time(
-        db: Session,
-        product_id: int,
-    ) -> SupplierLeadTimeInfo:
-        """Resolves verified supplier lead time strictly per DDR-01 & DDR-07.
-
-        Priority:
-          1. Active supplier_products.lead_time_days (preferring is_preferred=True)
-          2. Active suppliers.lead_time_days (preferring is_preferred=True)
-          3. UNAVAILABLE (lead_time_days=None; never invented or defaulted)
-        """
-        rows = db.execute(
-            select(SupplierProduct, Supplier)
-            .join(Supplier, Supplier.id == SupplierProduct.supplier_id)
-            .where(
-                SupplierProduct.product_id == product_id,
-                SupplierProduct.is_active.is_(True),
-                Supplier.is_active.is_(True),
-            )
-            .order_by(SupplierProduct.is_preferred.desc(), SupplierProduct.id.asc())
-        ).all()
-
+    def _pick_supplier_lead_time(rows: List[Tuple[SupplierProduct, Supplier]]) -> SupplierLeadTimeInfo:
         if not rows:
             return SupplierLeadTimeInfo(lead_time_days=None, lead_time_source="unavailable")
 
@@ -197,6 +176,67 @@ class PlannerService:
             is_preferred=bool(chosen_sp.is_preferred),
         )
 
+    @classmethod
+    def _resolve_supplier_lead_time(
+        cls,
+        db: Session,
+        product_id: int,
+    ) -> SupplierLeadTimeInfo:
+        """Resolves verified supplier lead time strictly per DDR-01 & DDR-07.
+
+        Priority:
+          1. Active supplier_products.lead_time_days (preferring is_preferred=True)
+          2. Active suppliers.lead_time_days (preferring is_preferred=True)
+          3. UNAVAILABLE (lead_time_days=None; never invented or defaulted)
+        """
+        rows = db.execute(
+            select(SupplierProduct, Supplier)
+            .join(Supplier, Supplier.id == SupplierProduct.supplier_id)
+            .where(
+                SupplierProduct.product_id == product_id,
+                SupplierProduct.is_active.is_(True),
+                Supplier.is_active.is_(True),
+            )
+            .order_by(SupplierProduct.is_preferred.desc(), SupplierProduct.id.asc())
+        ).all()
+        return cls._pick_supplier_lead_time([(sp, sup) for sp, sup in rows])
+
+    @classmethod
+    def _resolve_supplier_lead_times_bulk(
+        cls,
+        db: Session,
+        product_ids: List[int],
+    ) -> Dict[int, SupplierLeadTimeInfo]:
+        """Bulk-resolve verified supplier lead times across product IDs in bounded queries."""
+        if not product_ids:
+            return {}
+        grouped: Dict[int, List[Tuple[SupplierProduct, Supplier]]] = {}
+        chunk_size = 1000
+        for i in range(0, len(product_ids), chunk_size):
+            chunk = product_ids[i : i + chunk_size]
+            rows = db.execute(
+                select(SupplierProduct, Supplier)
+                .join(Supplier, Supplier.id == SupplierProduct.supplier_id)
+                .where(
+                    SupplierProduct.product_id.in_(chunk),
+                    SupplierProduct.is_active.is_(True),
+                    Supplier.is_active.is_(True),
+                )
+                .order_by(
+                    SupplierProduct.product_id.asc(),
+                    SupplierProduct.is_preferred.desc(),
+                    SupplierProduct.id.asc(),
+                )
+            ).all()
+            for sp, sup in rows:
+                grouped.setdefault(int(sp.product_id), []).append((sp, sup))
+
+        unavail = SupplierLeadTimeInfo(lead_time_days=None, lead_time_source="unavailable")
+        return {
+            pid: cls._pick_supplier_lead_time(grouped[pid]) if pid in grouped else unavail
+            for pid in product_ids
+        }
+
     def evaluate_single_product(
         self,
         db: Session,
@@ -208,6 +248,7 @@ class PlannerService:
         safety_factor_override: Optional[float] = None,
         persist_forecast: bool = False,
         provenance: Optional[RequestProvenance] = None,
+        supplier_info: Optional[SupplierLeadTimeInfo] = None,
     ) -> Tuple[PlannerSkuEvaluation, Optional[int]]:
         """Computes M14 stock metrics, lead-time demand, risk status, and M11 handoff for one SKU."""
         physical = max(0.0, float(inventory.current_quantity)) if inventory is not None else 0.0
@@ -248,7 +289,8 @@ class PlannerService:
         days_cover_proj = round(projected_available / daily_rate, 1) if daily_rate > 0 else None
 
         # Resolve M02 supplier lead time (DDR-01 & DDR-07)
-        supplier_info = self._resolve_supplier_lead_time(db, product.id)
+        if supplier_info is None:
+            supplier_info = self._resolve_supplier_lead_time(db, product.id)
 
         horizon_risk_note: Optional[str] = None
         if supplier_info.lead_time_days is None:
@@ -384,37 +426,74 @@ class PlannerService:
         rows = db.execute(stmt).all()
         product_ids = [int(p.id) for p, _ in rows]
         incoming_map = self._get_incoming_stock_map(db, product_ids)
+        supplier_info_map = self._resolve_supplier_lead_times_bulk(db, product_ids)
 
         evaluations: List[PlannerSkuEvaluation] = []
+        unavailable_rows: List[Tuple[Product, Optional[Inventory], SupplierLeadTimeInfo]] = []
         counts = {"CRITICAL": 0, "ELEVATED": 0, "SAFE": 0, "UNAVAILABLE": 0}
 
         for product, inv in rows:
+            sup_info = supplier_info_map[int(product.id)]
+            if sup_info.lead_time_days is None:
+                counts["UNAVAILABLE"] += 1
+                unavailable_rows.append((product, inv, sup_info))
+                continue
             ev, _ = self.evaluate_single_product(
                 db,
                 product=product,
                 inventory=inv,
                 incoming_qty=incoming_map.get(product.id, 0.0),
                 horizon_days=horizon_days,
+                supplier_info=sup_info,
             )
             counts[ev.risk_status] += 1
             evaluations.append(ev)
 
-        # Sort by urgency: CRITICAL -> ELEVATED -> UNAVAILABLE -> SAFE
+        # Sort by urgency: CRITICAL -> ELEVATED -> UNAVAILABLE -> SAFE (rows already ordered by stock_code)
         priority_order = {"CRITICAL": 0, "ELEVATED": 1, "UNAVAILABLE": 2, "SAFE": 3}
         evaluations.sort(key=lambda item: (priority_order[item.risk_status], item.stock_code))
 
-        filtered = (
-            [item for item in evaluations if item.risk_status == risk_filter]
-            if risk_filter
-            else evaluations
-        )
-        total_filtered = len(filtered)
+        critical_and_elevated = [
+            item for item in evaluations if item.risk_status in ("CRITICAL", "ELEVATED")
+        ]
+        safe_items = [item for item in evaluations if item.risk_status == "SAFE"]
+
+        if risk_filter == "UNAVAILABLE":
+            ordered_slots: List[Tuple[str, Any]] = [("unavail", u) for u in unavailable_rows]
+        elif risk_filter:
+            ordered_slots = [
+                ("eval", item) for item in evaluations if item.risk_status == risk_filter
+            ]
+        else:
+            ordered_slots = (
+                [("eval", item) for item in critical_and_elevated]
+                + [("unavail", u) for u in unavailable_rows]
+                + [("eval", item) for item in safe_items]
+            )
+
+        total_filtered = len(ordered_slots)
         total_pages = max(1, math.ceil(total_filtered / page_size)) if total_filtered > 0 else 1
         start = (page - 1) * page_size
-        paged_items = filtered[start : start + page_size]
+        page_slots = ordered_slots[start : start + page_size]
+
+        paged_items: List[PlannerSkuEvaluation] = []
+        for kind, payload in page_slots:
+            if kind == "eval":
+                paged_items.append(payload)
+            else:
+                product, inv, sup_info = payload
+                ev, _ = self.evaluate_single_product(
+                    db,
+                    product=product,
+                    inventory=inv,
+                    incoming_qty=incoming_map.get(product.id, 0.0),
+                    horizon_days=horizon_days,
+                    supplier_info=sup_info,
+                )
+                paged_items.append(ev)
 
         summary = PlannerRecommendationsSummary(
-            total_evaluated=len(evaluations),
+            total_evaluated=len(rows),
             critical_count=counts["CRITICAL"],
             elevated_count=counts["ELEVATED"],
             safe_count=counts["SAFE"],
