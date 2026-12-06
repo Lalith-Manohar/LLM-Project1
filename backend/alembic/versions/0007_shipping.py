@@ -177,6 +177,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.drop_constraint("fk_se_shipment", "shipment_events", type_="foreignkey")
     op.drop_index("idx_se_shipment_time", table_name="shipment_events")
     op.drop_table("shipment_events")
 

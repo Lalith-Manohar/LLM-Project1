@@ -354,7 +354,7 @@ def test_direct_artifact_vs_api_parity(sku: str):
     req = ForecastRequest(stock_code=sku, horizons=[7, 15, 30, 90])
     resp = experimental_prediction_service.get_forecast(req)
 
-    models_dir = Path("backend/ml/models_task12")
+    models_dir = Path(__file__).resolve().parents[1] / "ml" / "models_task12"
     for h in [7, 15, 30, 90]:
         pipe = joblib.load(models_dir / f"demand_model_{h}d.joblib")
         direct_pred = round(max(0.0, float(pipe.predict(df_row)[0])), 4)

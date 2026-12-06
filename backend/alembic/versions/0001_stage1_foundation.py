@@ -310,6 +310,7 @@ def downgrade() -> None:
     op.drop_table("uom_conversions")
     op.drop_index("idx_products_uci", table_name="products")
     op.drop_index("idx_products_lifecycle", table_name="products")
+    op.drop_constraint("fk_products_category", "products", type_="foreignkey")
     op.drop_index("idx_products_category_active", table_name="products")
     op.drop_table("products")
     op.drop_index("idx_outbox_correlation", table_name="audit_outbox")

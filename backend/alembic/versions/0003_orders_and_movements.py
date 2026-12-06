@@ -293,18 +293,22 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_index("idx_im_ref", table_name="inventory_movements")
     op.drop_index("idx_im_type_time", table_name="inventory_movements")
+    op.drop_constraint("fk_im_product", "inventory_movements", type_="foreignkey")
     op.drop_index("idx_im_product_time", table_name="inventory_movements")
     op.drop_table("inventory_movements")
 
     op.drop_index("idx_ofi_order_item", table_name="order_fulfillment_items")
     op.drop_table("order_fulfillment_items")
 
+    op.drop_constraint("fk_fulfillments_order", "order_fulfillments", type_="foreignkey")
     op.drop_index("idx_fulfillments_order_time", table_name="order_fulfillments")
     op.drop_table("order_fulfillments")
 
+    op.drop_constraint("fk_order_items_product", "order_items", type_="foreignkey")
     op.drop_index("idx_oi_product", table_name="order_items")
     op.drop_table("order_items")
 
+    op.drop_constraint("fk_orders_customer", "orders", type_="foreignkey")
     op.drop_index("idx_orders_customer", table_name="orders")
     op.drop_index("idx_orders_demand_timing", table_name="orders")
     op.drop_index("idx_orders_status_date", table_name="orders")

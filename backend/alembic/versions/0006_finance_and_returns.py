@@ -446,26 +446,33 @@ def downgrade() -> None:
 
     op.drop_index("idx_refunds_payout_batch", table_name="refunds")
     op.drop_index("idx_refunds_cn_status", table_name="refunds")
+    op.drop_constraint("fk_ref_invoice", "refunds", type_="foreignkey")
     op.drop_index("idx_refunds_invoice_status", table_name="refunds")
     op.drop_table("refunds")
 
+    op.drop_constraint("fk_cn_invoice", "credit_notes", type_="foreignkey")
     op.drop_index("idx_cn_invoice", table_name="credit_notes")
     op.drop_table("credit_notes")
 
+    op.drop_constraint("fk_ri_product", "return_items", type_="foreignkey")
     op.drop_index("idx_ri_product_class", table_name="return_items")
     op.drop_index("idx_ri_order_item", table_name="return_items")
     op.drop_table("return_items")
 
     op.drop_index("idx_returns_status", table_name="returns")
+    op.drop_constraint("fk_ret_order", "returns", type_="foreignkey")
     op.drop_index("idx_returns_order", table_name="returns")
     op.drop_table("returns")
 
+    op.drop_constraint("fk_pay_invoice", "payments", type_="foreignkey")
     op.drop_index("idx_payments_invoice_date", table_name="payments")
     op.drop_table("payments")
 
+    op.drop_constraint("fk_ii_product", "invoice_items", type_="foreignkey")
     op.drop_index("idx_ii_product", table_name="invoice_items")
     op.drop_table("invoice_items")
 
     op.drop_index("idx_invoices_status", table_name="invoices")
+    op.drop_constraint("fk_inv_customer", "invoices", type_="foreignkey")
     op.drop_index("idx_invoices_customer_date", table_name="invoices")
     op.drop_table("invoices")

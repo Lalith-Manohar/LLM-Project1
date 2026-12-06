@@ -16,6 +16,19 @@ export default defineConfig({
     host: 'localhost',
     open: false,
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('lucide-react')) return 'icons'
+            if (id.includes('react-router')) return 'router'
+            return 'vendor'
+          }
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: './tests/setup.ts',

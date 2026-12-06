@@ -86,6 +86,8 @@ class ComputedSkuMetrics:
     is_dormant_stock: bool
     raw_candidate_stage: LifecycleStage
     explanation: str
+    first_observed_sales_date: Optional[date] = None
+    age_anchor_source: str = "explicit_onboarded_date"
 
 
 class LifecycleService:
@@ -144,13 +146,58 @@ class LifecycleService:
             return UCI_ANCHOR_DATE
         return datetime.now(timezone.utc).date()
 
+    @staticmethod
+    def _resolve_sku_age_anchor(
+        product: ProductLifecycleRecord,
+        anchor_date: date,
+        eligible_dates: List[date],
+    ) -> Tuple[Optional[date], str, int]:
+        """Resolve SKU age without conflating catalog creation with onboarding or first observed sales."""
+        causal_first_sale: Optional[date] = min(eligible_dates) if eligible_dates else (
+            product.first_observed_sales_date
+            if product.first_observed_sales_date is not None and product.first_observed_sales_date <= anchor_date
+            else None
+        )
+
+        if product.onboarded_date is not None:
+            return (
+                causal_first_sale,
+                "explicit_onboarded_date",
+                max(0, (anchor_date - product.onboarded_date).days),
+            )
+
+        if (
+            product.source_origin == "uci_historical"
+            or product.catalog_created_date is None
+            or product.catalog_created_date > anchor_date
+        ):
+            if causal_first_sale is not None:
+                return (
+                    causal_first_sale,
+                    "first_observed_sales_date",
+                    max(0, (anchor_date - causal_first_sale).days),
+                )
+            return None, "cold_start_no_history", 0
+
+        if causal_first_sale is not None and causal_first_sale < product.catalog_created_date:
+            return (
+                causal_first_sale,
+                "first_observed_sales_date",
+                max(0, (anchor_date - causal_first_sale).days),
+            )
+
+        return (
+            causal_first_sale,
+            "catalog_created_date",
+            max(0, (anchor_date - product.catalog_created_date).days),
+        )
+
     def _compute_metrics(
         self,
         product: ProductLifecycleRecord,
         cfg: Dict[str, Any],
         anchor_date: date,
     ) -> ComputedSkuMetrics:
-        sku_age_days = max(0, (anchor_date - product.onboarded_date).days)
         window_days: int = cfg["lifecycle_velocity_window_days"]
         inactivity_days: int = cfg["lifecycle_inactivity_days"]
         intro_max_age: int = cfg["lifecycle_intro_max_age_days"]
@@ -160,6 +207,9 @@ class LifecycleService:
 
         # Filter sales up to anchor_date (strictly causal — no future leakage)
         eligible_dates = [d for d, (qty, _) in product.daily_sales.items() if d <= anchor_date and qty > Decimal("0")]
+        first_observed_sales_date, age_anchor_source, sku_age_days = self._resolve_sku_age_anchor(
+            product, anchor_date, eligible_dates
+        )
         if eligible_dates:
             last_sale_date = max(eligible_dates)
             days_since_last_sale: Optional[int] = max(0, (anchor_date - last_sale_date).days)
@@ -263,6 +313,8 @@ class LifecycleService:
             is_dormant_stock=is_dormant_stock,
             raw_candidate_stage=raw_stage,
             explanation=explanation,
+            first_observed_sales_date=first_observed_sales_date,
+            age_anchor_source=age_anchor_source,
         )
 
     @staticmethod
@@ -329,6 +381,12 @@ class LifecycleService:
             stock_value=stock_value,
             is_dormant_stock=metrics.is_dormant_stock,
             anchor_date=anchor.isoformat(),
+            first_observed_sales_date=(
+                metrics.first_observed_sales_date.isoformat()
+                if metrics.first_observed_sales_date is not None
+                else None
+            ),
+            sku_age_anchor_source=metrics.age_anchor_source,
             last_evaluated_at=latest.evaluated_at if latest else None,
         )
         return summary, metrics
@@ -383,6 +441,10 @@ class LifecycleService:
             anchor_notes={
                 "uci_historical": f"Anchored to UCI dataset cutoff ({UCI_ANCHOR_DATE.isoformat()}) rather than wall-clock date.",
                 "operational": f"Anchored to current UTC date ({datetime.now(timezone.utc).date().isoformat()}).",
+                "sku_age_semantics": (
+                    "Catalog created_at is distinct from onboarding date; historical/backdated SKUs "
+                    "compute sku_age_days from first_observed_sales_date when no explicit onboarding date exists."
+                ),
             },
             items=page_items,
             total=total,

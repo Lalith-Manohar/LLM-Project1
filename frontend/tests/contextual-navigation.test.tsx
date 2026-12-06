@@ -127,14 +127,14 @@ describe('NEXORA Contextual Cross-Module Navigation', () => {
     expect(await screen.findByRole('heading', { name: /^M01\s+—\s+Product Management/i })).toBeInTheDocument()
   })
 
-  it('handles invalid entity context safely and shows explicit notice on placeholder destinations', () => {
+  it('handles invalid entity context safely and renders preview trigger on implemented destinations', () => {
     const inv = renderRoute('/dashboard/tab/inventory-movements?module=M09&entityType=product&entityId=abc', 'store_manager')
     expect(screen.getByText(/Invalid or incomplete entity context/i)).toBeInTheDocument()
     inv.unmount()
 
     renderRoute('/dashboard/tab/seasonality-lifecycle?module=M07&entityType=product&entityId=123', 'store_manager')
     expect(screen.getByText('Product #123')).toBeInTheDocument()
-    expect(screen.getByText(/Placeholder module — contextual preview API is not yet implemented/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Load Context Details/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Placeholder module — contextual preview API is not yet implemented/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Load Context Details/i })).toBeInTheDocument()
   })
 })

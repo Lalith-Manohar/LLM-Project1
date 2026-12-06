@@ -48,7 +48,11 @@ class ProductLifecycleRecord:
     current_unit_price: Decimal
     current_quantity: Decimal
     is_active: bool
-    onboarded_date: date
+    # Explicit onboarding date only if known; Product table has no onboarding column.
+    onboarded_date: Optional[date] = None
+    # Catalog record creation date (Product.created_at) and earliest observed sale date, kept distinct.
+    catalog_created_date: Optional[date] = None
+    first_observed_sales_date: Optional[date] = None
     lifecycle_stage: LifecycleStage = "Introduction"
     # Mapping of sale_date -> (units_sold: Decimal, order_count: int)
     daily_sales: Dict[date, Tuple[Decimal, int]] = field(default_factory=dict)
@@ -374,7 +378,9 @@ class HybridLifecycleRepository:
                 # UCI dataset does not contain live warehouse inventory (Blueprint Section 5)
                 current_quantity=Decimal("0.0000"),
                 is_active=True,
-                onboarded_date=sku_min_dates[code],
+                onboarded_date=None,
+                catalog_created_date=None,
+                first_observed_sales_date=sku_min_dates[code],
                 lifecycle_stage="Introduction",
                 daily_sales=grouped_sales.get(code, {}),
             )
@@ -689,7 +695,9 @@ class SqlAlchemyLifecycleRepository:
             raise RuntimeError("SqlAlchemyLifecycleRepository writes require an active caller-owned transaction.")
 
     def _build_product_record(self, row: Any, daily_sales: Dict[date, Tuple[Decimal, int]]) -> ProductLifecycleRecord:
-        onboarded = row.created_at.date() if hasattr(row.created_at, "date") else row.created_at
+        catalog_created = row.created_at.date() if hasattr(row.created_at, "date") else row.created_at
+        positive_sale_dates = [d for d, (qty, _) in daily_sales.items() if qty > Decimal("0")]
+        first_observed_sales = min(positive_sale_dates) if positive_sale_dates else None
         return ProductLifecycleRecord(
             product_id=int(row.id),
             stock_code=row.stock_code,
@@ -700,7 +708,9 @@ class SqlAlchemyLifecycleRepository:
             current_unit_price=Decimal(str(row.current_unit_price)),
             current_quantity=Decimal(str(row.current_quantity or "0.0000")),
             is_active=bool(row.is_active),
-            onboarded_date=onboarded,
+            onboarded_date=None,
+            catalog_created_date=catalog_created,
+            first_observed_sales_date=first_observed_sales,
             lifecycle_stage=row.lifecycle_stage,
             daily_sales=daily_sales,
         )

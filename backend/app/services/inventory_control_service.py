@@ -500,5 +500,128 @@ class M09InventoryControlService:
 
         return item
 
+    def seed_opening_balance(
+        self,
+        session: Session,
+        product_id: int,
+        opening_quantity: Decimal,
+        *,
+        minimum_stock: Optional[Decimal] = None,
+        safety_factor: Optional[Decimal] = None,
+        audit_service: AuditServiceProtocol,
+        correlation_id: Optional[str] = None,
+        workspace_header: Optional[str] = "inventory_staff",
+        operator_ref: str = "NEXORA_SEED",
+        reason: str = "Opening balance seed",
+        commit: bool = True,
+    ) -> tuple[InventoryStockItemResponse, bool]:
+        """Idempotently establish an opening balance using reference_type='onboarding'.
+
+        Never overwrites non-zero inventory, never violates reserved_quantity <= current_quantity,
+        and skips if any prior movement already exists for the product.
+        Returns (inventory_item, applied).
+        """
+        corr_id = (correlation_id or "").strip() or f"seed-{uuid.uuid4().hex[:12]}"
+        qty = _to_dec4(opening_quantity)
+        if qty < _ZERO_4:
+            raise InventoryValidationError("opening_quantity cannot be negative.")
+
+        with _transaction(session, commit=commit):
+            product = session.execute(
+                select(Product).where(Product.id == product_id).with_for_update()
+            ).scalar_one_or_none()
+            if product is None:
+                raise InventoryNotFoundError(f"Product {product_id} not found.")
+
+            if not product.allow_fractional_qty and qty != qty.to_integral_value():
+                raise InventoryValidationError(
+                    f"Fractional opening quantity {qty} is disallowed when allow_fractional_qty=False."
+                )
+
+            inv = session.execute(
+                select(Inventory).where(Inventory.product_id == product_id).with_for_update()
+            ).scalar_one_or_none()
+            if inv is None:
+                raise InventoryNotFoundError(f"Inventory record for product_id={product_id} not found.")
+
+            prev_qty = _to_dec4(inv.current_quantity)
+            reserved_qty = _to_dec4(inv.reserved_quantity)
+            has_existing_movement = session.execute(
+                select(InventoryMovement.id)
+                .where(InventoryMovement.product_id == product_id)
+                .limit(1)
+            ).scalar_one_or_none() is not None
+
+            if prev_qty > _ZERO_4 or reserved_qty > _ZERO_4 or has_existing_movement:
+                return self.get_inventory_by_product_id(session, product_id), False
+
+            changed = False
+            if minimum_stock is not None:
+                target_min = _to_dec4(minimum_stock)
+                if _to_dec4(inv.minimum_stock) != target_min:
+                    inv.minimum_stock = target_min
+                    changed = True
+            if safety_factor is not None:
+                target_sf = _to_dec2(safety_factor)
+                if _to_dec2(inv.safety_factor) != target_sf:
+                    inv.safety_factor = target_sf
+                    changed = True
+
+            movement_id: Optional[int] = None
+            if qty > _ZERO_4:
+                inv.current_quantity = qty
+                session.flush()
+                movement = InventoryMovement(
+                    product_id=product.id,
+                    movement_type="adjustment",
+                    quantity_delta=qty,
+                    previous_quantity=_ZERO_4,
+                    resulting_quantity=qty,
+                    reference_type="onboarding",
+                    reference_id=None,
+                    reason=reason,
+                    selected_workspace=workspace_header,
+                    action_source="SYSTEM",
+                    operator_ref=operator_ref,
+                )
+                session.add(movement)
+                session.flush()
+                movement_id = movement.id
+                changed = True
+            elif changed:
+                session.flush()
+
+            if changed:
+                audit_service.record_tier1_event(
+                    session,
+                    AuditEventPayload(
+                        module="M09",
+                        action="OPENING_BALANCE_SEEDED",
+                        entity_type="inventory",
+                        entity_id=str(inv.id),
+                        outcome="SUCCESS",
+                        action_source="SYSTEM",
+                        selected_workspace=workspace_header,
+                        operator_ref=operator_ref,
+                        correlation_id=corr_id,
+                        idempotency_key=f"m09-onboarding-{product.id}",
+                        before_values={
+                            "current_quantity": str(prev_qty),
+                            "reserved_quantity": str(reserved_qty),
+                        },
+                        after_values={
+                            "current_quantity": str(_to_dec4(inv.current_quantity)),
+                            "minimum_stock": str(_to_dec4(inv.minimum_stock)),
+                            "safety_factor": str(_to_dec2(inv.safety_factor)),
+                            "movement_id": movement_id,
+                            "reference_type": "onboarding" if movement_id is not None else None,
+                        },
+                    ),
+                )
+
+            item = self.get_inventory_by_product_id(session, product.id)
+
+        return item, changed
+
 
 m09_inventory_control_service = M09InventoryControlService()

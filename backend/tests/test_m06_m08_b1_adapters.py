@@ -364,3 +364,112 @@ def test_m08_sqlalchemy_adapter_settings_discontinue_idempotency_and_tier1_audit
         assert len(audits) == 2
         snaps = s.execute(select(ProductLifecycleSnapshot).where(ProductLifecycleSnapshot.product_id == pid)).scalars().all()
         assert len(snaps) == 1
+
+
+def test_sqlalchemy_lifecycle_uses_first_observed_sales_for_uci_created_in_2026():
+    """Verify SqlAlchemyLifecycleRepository does not trap 2009-2011 UCI SKUs in Introduction when created_at is 2026."""
+    from datetime import datetime
+    from app.models.transaction import Transaction, TransactionItem
+
+    SessionLocal = _sqlite_b1_session_factory()
+
+    with SessionLocal() as s, s.begin():
+        uci_mature = Product(
+            stock_code="UCI-2010-MATURE",
+            description="Historical UCI Mature SKU",
+            current_unit_price=Decimal("3.50"),
+            currency_code="GBP",
+            lifecycle_stage="Introduction",
+            is_uci_baseline=True,
+            is_active=True,
+            created_at=datetime(2026, 12, 6, 10, 0, 0),
+        )
+        uci_no_sales = Product(
+            stock_code="UCI-NO-TX",
+            description="Historical UCI SKU Without Transactions",
+            current_unit_price=Decimal("2.00"),
+            currency_code="GBP",
+            lifecycle_stage="Introduction",
+            is_uci_baseline=True,
+            is_active=True,
+            created_at=datetime(2026, 12, 6, 10, 0, 0),
+        )
+        s.add_all([uci_mature, uci_no_sales])
+        s.flush()
+        s.add(Inventory(product_id=uci_mature.id, current_quantity=Decimal("0.0000")))
+        s.add(Inventory(product_id=uci_no_sales.id, current_quantity=Decimal("0.0000")))
+
+        # Create multi-period historical sales in 2010 and 2011 (up to 2011-12-09)
+        tx_dates = [
+            datetime(2010, 1, 15, 12, 0, 0),
+            datetime(2011, 10, 20, 12, 0, 0),
+            datetime(2011, 11, 25, 12, 0, 0),
+            datetime(2011, 12, 5, 12, 0, 0),
+        ]
+        for idx, dt in enumerate(tx_dates):
+            tx = Transaction(
+                invoice_number=f"UCI-INV-{idx}",
+                transaction_type="standard",
+                status="completed",
+                source_origin="uci_historical",
+                transaction_date=dt,
+                country="United Kingdom",
+                currency_code="GBP",
+                total_amount=Decimal("14.00"),
+            )
+            s.add(tx)
+            s.flush()
+            s.add(
+                TransactionItem(
+                    transaction_id=tx.id,
+                    product_id=uci_mature.id,
+                    quantity=Decimal("4.0000"),
+                    unit_price=Decimal("3.50"),
+                    line_total=Decimal("14.00"),
+                    base_uom_quantity=Decimal("4.0000"),
+                )
+            )
+
+    prov = RequestProvenance(
+        selected_workspace="store_manager",
+        action_source="SYSTEM",
+        operator_ref="test-m08",
+        correlation_id="corr-m08-dates",
+    )
+
+    with SessionLocal() as s, s.begin():
+        repo = SqlAlchemyLifecycleRepository(s)
+        svc = LifecycleService(repository=repo)
+        listing = svc.list_lifecycle(provenance=prov, source_origin="uci_historical", page_size=50)
+        by_code = {item.stock_code: item for item in listing.items}
+
+        mature_summary = by_code["UCI-2010-MATURE"]
+        assert mature_summary.sku_age_anchor_source == "first_observed_sales_date"
+        assert mature_summary.first_observed_sales_date == "2010-01-15"
+        assert mature_summary.sku_age_days > 600
+        assert mature_summary.lifecycle_stage in ("Growth", "Maturity", "Decline")
+        assert mature_summary.lifecycle_stage != "Introduction"
+
+        no_tx_summary = by_code["UCI-NO-TX"]
+        assert no_tx_summary.sku_age_anchor_source == "cold_start_no_history"
+        assert no_tx_summary.first_observed_sales_date is None
+        assert no_tx_summary.sku_age_days == 0
+        assert no_tx_summary.lifecycle_stage == "Introduction"
+
+        # Evaluate and verify existing snapshot preservation on subsequent evaluation
+        from app.schemas.lifecycle import LifecycleEvaluationRequest
+        eval1 = svc.evaluate_lifecycle(
+            request=LifecycleEvaluationRequest(source_origin="uci_historical", stock_codes=["UCI-2010-MATURE"]),
+            provenance=prov,
+        )
+        assert eval1.evaluated_count == 1
+        snap_count_1 = len(s.execute(select(ProductLifecycleSnapshot)).scalars().all())
+        assert snap_count_1 == 1
+
+        eval2 = svc.evaluate_lifecycle(
+            request=LifecycleEvaluationRequest(source_origin="uci_historical", stock_codes=["UCI-2010-MATURE"]),
+            provenance=prov,
+        )
+        assert eval2.evaluated_count == 1
+        snap_count_2 = len(s.execute(select(ProductLifecycleSnapshot)).scalars().all())
+        assert snap_count_2 == 2

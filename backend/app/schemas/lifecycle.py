@@ -78,6 +78,14 @@ class LifecycleSkuSummary(BaseModel):
     stock_value: Decimal = Field(..., description="current_quantity * current_unit_price (DECIMAL 12,2)")
     is_dormant_stock: bool
     anchor_date: str = Field(..., description="Reference date used for age & recency (2011-12-09 for UCI)")
+    first_observed_sales_date: Optional[str] = Field(
+        None,
+        description="Earliest observed positive sale date <= anchor_date; distinct from product onboarding date",
+    )
+    sku_age_anchor_source: Optional[str] = Field(
+        None,
+        description="Anchor used to compute sku_age_days (explicit_onboarded_date, first_observed_sales_date, catalog_created_date, or cold_start_no_history)",
+    )
     last_evaluated_at: Optional[str] = None
 
 

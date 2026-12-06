@@ -2,7 +2,7 @@
 
 import os
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 import uuid
 
@@ -535,7 +535,13 @@ def test_m18_mysql_concurrent_split_shipment_oversell_prevention():
         s.add_all([cust, prod])
         s.flush()
         s.add(Inventory(product_id=prod.id, current_quantity=Decimal("20.0000")))
-        ord_row = Order(order_number=f"ORD-{uuid.uuid4().hex[:6]}", customer_id=cust.id, order_status="fulfilled", inventory_deducted=True)
+        ord_row = Order(
+            order_number=f"ORD-{uuid.uuid4().hex[:6]}",
+            customer_id=cust.id,
+            order_status="fulfilled",
+            inventory_deducted=True,
+            confirmed_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        )
         s.add(ord_row)
         s.flush()
         oi = OrderItem(

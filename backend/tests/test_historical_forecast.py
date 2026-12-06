@@ -46,7 +46,7 @@ class TestHistoricalDataService(unittest.TestCase):
 
     def test_02_feature_parity_against_training_dataset(self):
         """Verifies exact feature calculation parity against ml_feature_dataset.csv across multiple SKUs."""
-        feat_path = Path("backend/ml/data/processed/ml_feature_dataset.csv")
+        feat_path = Path(__file__).resolve().parents[1] / "ml" / "data" / "processed" / "ml_feature_dataset.csv"
         self.assertTrue(feat_path.is_file(), "ml_feature_dataset.csv must exist for parity check")
         
         df_feat = pd.read_csv(feat_path, dtype={"StockCode": str})

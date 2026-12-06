@@ -150,3 +150,25 @@ class EvaluateSkuResponse(BaseModel):
 
     evaluation: PlannerSkuEvaluation
     persisted_forecast_id: Optional[int] = None
+
+
+class PlannerRefreshRequest(BaseModel):
+    """Request payload for M14-13 batch portfolio refresh and SYS-03 alert dispatch."""
+
+    horizon_days: int = Field(default=30, description="Forecast horizon in days (7, 15, 30, or 90)")
+    search: Optional[str] = Field(default=None, description="Optional SKU/description filter")
+
+
+class PlannerRefreshResponse(BaseModel):
+    """Summary of M14-13 batch portfolio refresh and deduplicated SYS-03 alerts."""
+
+    horizon_days: int
+    evaluated_skus: int = Field(..., ge=0)
+    critical_risks: int = Field(..., ge=0)
+    elevated_risks: int = Field(..., ge=0)
+    safe_skus: int = Field(..., ge=0)
+    unavailable_skus: int = Field(..., ge=0)
+    alerts_created: int = Field(..., ge=0)
+    alerts_suppressed: int = Field(..., ge=0)
+    failures: List[str] = Field(default_factory=list)
+    refreshed_at: str

@@ -681,3 +681,122 @@ class TestM08LifecycleEndpoints:
             },
         )
         assert other_key.status_code == 409
+
+
+def test_date_anchor_semantics_distinguish_onboarding_catalog_and_first_observed_sales():
+    """Verify explicit onboarding date, catalog creation date, first observed sales, and no-history fallback."""
+    repo = HybridLifecycleRepository(audit=InMemoryAuditLogger())
+    alerts = InMemoryAlertPublisher()
+    today = date.today()
+
+    # 1. UCI historical SKU with 2026 catalog_created_date, missing onboarded_date, and 2010-2011 sales
+    uci_sales = {
+        UCI_ANCHOR_DATE - timedelta(days=d): (Decimal("3.0000"), 1)
+        for d in range(0, 60)
+    }
+    uci_sales[date(2010, 3, 1)] = (Decimal("5.0000"), 1)
+    repo.register_product(
+        ProductLifecycleRecord(
+            product_id=101,
+            stock_code="UCI-HIST-MATURE",
+            description="UCI Historical Mature SKU",
+            category_name="UCI",
+            source_origin="uci_historical",
+            currency_code="GBP",
+            current_unit_price=Decimal("4.50"),
+            current_quantity=Decimal("0.0000"),
+            is_active=True,
+            onboarded_date=None,
+            catalog_created_date=date(2026, 12, 6),
+            first_observed_sales_date=date(2010, 3, 1),
+            daily_sales=uci_sales,
+        )
+    )
+
+    # 2. UCI historical SKU with 0 sales and 2026 catalog_created_date -> cold_start_no_history (Introduction, age 0)
+    repo.register_product(
+        ProductLifecycleRecord(
+            product_id=102,
+            stock_code="UCI-NO-SALES",
+            description="UCI SKU Without Imported Sales",
+            category_name="UCI",
+            source_origin="uci_historical",
+            currency_code="GBP",
+            current_unit_price=Decimal("2.00"),
+            current_quantity=Decimal("0.0000"),
+            is_active=True,
+            onboarded_date=None,
+            catalog_created_date=date(2026, 12, 6),
+            first_observed_sales_date=None,
+            daily_sales={},
+        )
+    )
+
+    # 3. Operational SKU with no onboarded_date, no sales, created 180 days ago -> catalog_created_date -> Decline
+    repo.register_product(
+        ProductLifecycleRecord(
+            product_id=103,
+            stock_code="OP-OLD-NO-SALES",
+            description="Operational Old SKU No Sales",
+            category_name="Ops",
+            source_origin="operational",
+            currency_code="INR",
+            current_unit_price=Decimal("100.00"),
+            current_quantity=Decimal("10.0000"),
+            is_active=True,
+            onboarded_date=None,
+            catalog_created_date=today - timedelta(days=180),
+            first_observed_sales_date=None,
+            daily_sales={},
+        )
+    )
+
+    # 4. Operational SKU with explicit onboarded_date=today (even if first_observed_sales_date is later/absent)
+    repo.register_product(
+        ProductLifecycleRecord(
+            product_id=104,
+            stock_code="OP-EXPLICIT-ONBOARD",
+            description="Operational Explicit Onboard",
+            category_name="Ops",
+            source_origin="operational",
+            currency_code="INR",
+            current_unit_price=Decimal("50.00"),
+            current_quantity=Decimal("5.0000"),
+            is_active=True,
+            onboarded_date=today - timedelta(days=10),
+            catalog_created_date=today - timedelta(days=200),
+            first_observed_sales_date=today - timedelta(days=5),
+            daily_sales={today - timedelta(days=5): (Decimal("1.0000"), 1)},
+        )
+    )
+
+    svc = LifecycleService(repository=repo, alerts=alerts)
+    listing = svc.list_lifecycle(provenance=_prov(), page_size=50)
+    by_code = {item.stock_code: item for item in listing.items}
+
+    assert "uci_historical" in listing.anchor_notes
+    assert "operational" in listing.anchor_notes
+
+    mature = by_code["UCI-HIST-MATURE"]
+    assert mature.sku_age_anchor_source == "first_observed_sales_date"
+    assert mature.first_observed_sales_date == "2010-03-01"
+    assert mature.sku_age_days == (UCI_ANCHOR_DATE - date(2010, 3, 1)).days
+    assert mature.lifecycle_stage == "Maturity"
+
+    no_sales = by_code["UCI-NO-SALES"]
+    assert no_sales.sku_age_anchor_source == "cold_start_no_history"
+    assert no_sales.first_observed_sales_date is None
+    assert no_sales.sku_age_days == 0
+    assert no_sales.lifecycle_stage == "Introduction"
+
+    old_op = by_code["OP-OLD-NO-SALES"]
+    assert old_op.sku_age_anchor_source == "catalog_created_date"
+    assert old_op.first_observed_sales_date is None
+    assert old_op.sku_age_days == 180
+    assert old_op.lifecycle_stage == "Decline"
+
+    explicit_op = by_code["OP-EXPLICIT-ONBOARD"]
+    assert explicit_op.sku_age_anchor_source == "explicit_onboarded_date"
+    assert explicit_op.first_observed_sales_date == (today - timedelta(days=5)).isoformat()
+    assert explicit_op.sku_age_days == 10
+    assert explicit_op.lifecycle_stage == "Introduction"

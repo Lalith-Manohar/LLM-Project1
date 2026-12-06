@@ -4,6 +4,7 @@ from fastapi import APIRouter
 from app.api.routes import alerts
 from app.api.routes import analytics
 from app.api.routes import anomalies
+from app.api.routes import audit
 from app.api.routes import categories
 from app.api.routes import customers
 from app.api.routes import finance
@@ -48,6 +49,7 @@ api_router.include_router(intelligence.router)
 api_router.include_router(anomalies.anomalies_router)
 api_router.include_router(anomalies.anomaly_settings_router)
 api_router.include_router(alerts.router)
+api_router.include_router(audit.router)
 api_router.include_router(reports.router)
 api_router.include_router(lifecycle.intelligence_router)
 api_router.include_router(lifecycle.settings_router)

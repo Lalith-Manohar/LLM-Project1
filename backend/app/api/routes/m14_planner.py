@@ -10,15 +10,20 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.api.routes.categories import get_audit_service
 from app.core.provenance import RequestProvenance, get_request_provenance
 from app.db.session import get_db
 from app.schemas.planner import (
     EvaluateSkuRequest,
     EvaluateSkuResponse,
     PlannerRecommendationsResponse,
+    PlannerRefreshRequest,
+    PlannerRefreshResponse,
     RiskStatus,
 )
+from app.services.contracts import AuditServiceProtocol
 from app.services.planner_service import (
+    PlannerConflictError,
     PlannerSkuNotFoundError,
     PlannerValidationError,
     planner_service,
@@ -104,4 +109,36 @@ def evaluate_planner_sku(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Single-SKU planner evaluation failed: {str(exc)}",
+        ) from exc
+
+
+@router.post(
+    "/refresh",
+    response_model=PlannerRefreshResponse,
+    summary="Batch-evaluate active SKUs and dispatch deduplicated SYS-03 stockout alerts (M14-13)",
+)
+def refresh_planner_portfolio(
+    payload: Optional[PlannerRefreshRequest] = None,
+    provenance: RequestProvenance = Depends(require_m14_workspace),
+    db: Session = Depends(get_db),
+    audit_service: AuditServiceProtocol = Depends(get_audit_service),
+) -> PlannerRefreshResponse:
+    req = payload or PlannerRefreshRequest()
+    try:
+        return planner_service.refresh_portfolio(
+            db,
+            horizon_days=req.horizon_days,
+            search=req.search,
+            provenance=provenance,
+            audit_service=audit_service,
+        )
+    except PlannerValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    except PlannerConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.error("Unexpected M14 portfolio refresh error: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Portfolio refresh failed: {str(exc)}",
         ) from exc

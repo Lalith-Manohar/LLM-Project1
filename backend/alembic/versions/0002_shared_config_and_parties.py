@@ -315,7 +315,9 @@ def downgrade() -> None:
     op.drop_index("idx_customers_name_active", table_name="customers")
     op.drop_table("customers")
 
+    op.drop_constraint("fk_sp_supplier", "supplier_products", type_="foreignkey")
     op.drop_index("idx_sp_supplier_active", table_name="supplier_products")
+    op.drop_constraint("fk_sp_product", "supplier_products", type_="foreignkey")
     op.drop_index("idx_sp_product_history", table_name="supplier_products")
     op.drop_table("supplier_products")
 

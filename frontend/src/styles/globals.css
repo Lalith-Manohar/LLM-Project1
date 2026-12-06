@@ -16,6 +16,7 @@
   }
 
   .dark {
+    color-scheme: dark;
     --nx-bg-app: #0b1220;
     --nx-bg-surface: #111a2e;
     --nx-bg-subtle: #18233c;
@@ -32,4 +33,38 @@
     color: var(--nx-text-primary);
     @apply antialiased;
   }
+}
+
+/* Fallback dark-mode contrast for feature views that omit explicit dark: variants */
+.dark .bg-white:not([class*="dark:bg-"]) {
+  background-color: var(--nx-bg-surface);
+}
+.dark .bg-slate-50:not([class*="dark:bg-"]) {
+  background-color: var(--nx-bg-subtle);
+}
+.dark .bg-slate-100:not([class*="dark:bg-"]) {
+  background-color: #1e293b;
+}
+.dark .border-slate-200:not([class*="dark:border-"]) {
+  border-color: var(--nx-border);
+}
+.dark .border-slate-300:not([class*="dark:border-"]) {
+  border-color: #334155;
+}
+.dark .text-slate-900:not([class*="dark:text-"]),
+.dark .text-slate-800:not([class*="dark:text-"]) {
+  color: var(--nx-text-primary);
+}
+.dark .text-slate-700:not([class*="dark:text-"]),
+.dark .text-slate-600:not([class*="dark:text-"]) {
+  color: #cbd5e1;
+}
+.dark .text-slate-500:not([class*="dark:text-"]) {
+  color: var(--nx-text-secondary);
+}
+.dark select:not([class*="dark:bg-"]),
+.dark textarea:not([class*="dark:bg-"]) {
+  background-color: #0f172a;
+  color: var(--nx-text-primary);
+  border-color: #334155;
 }

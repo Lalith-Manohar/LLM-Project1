@@ -105,6 +105,7 @@ class ForecastPersistenceService:
         status_flag: str = "normal",
         provenance: Optional[RequestProvenance] = None,
         forecast_date: Optional[date] = None,
+        commit: bool = True,
     ) -> List[PersistedForecastEntry]:
         """Upserts multi-horizon forecasts for an M01 product into MySQL `forecasts`."""
         target_date = forecast_date or date.today()
@@ -163,7 +164,10 @@ class ForecastPersistenceService:
                     created_at=row.created_at or datetime.now(timezone.utc),
                 )
             )
-        db.commit()
+        if commit:
+            db.commit()
+        else:
+            db.flush()
         return saved_entries
 
     def get_latest_persisted_forecasts(
@@ -252,6 +256,7 @@ class ForecastPersistenceService:
         horizons: Optional[List[int]] = None,
         persist: bool = False,
         provenance: Optional[RequestProvenance] = None,
+        commit: bool = True,
     ) -> SkuForecastLookupResponse:
         """Generates or retrieves multi-horizon forecast for either an M01 SKU or UCI stock_code."""
         requested_horizons = sorted(set(horizons or SUPPORTED_HORIZONS))
@@ -273,7 +278,7 @@ class ForecastPersistenceService:
                     ForecastRequest(stock_code=stock_code, horizons=requested_horizons)
                 )
                 predictions = {int(h): round(max(0.0, float(v)), 2) for h, v in ml_resp.predictions.items()}
-                forecast_details = ml_resp.forecast_details
+                forecast_details = ml_resp.horizon_details
                 model_version = ml_resp.model_version
                 source = "ml_historical"
                 is_uci_baseline = True
@@ -328,6 +333,7 @@ class ForecastPersistenceService:
                 predictions=predictions,
                 status_flag=status_flag,
                 provenance=provenance,
+                commit=commit,
             )
             persisted_to_db = True
         elif db is not None and product is not None:

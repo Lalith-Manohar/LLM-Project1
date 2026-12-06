@@ -1,12 +1,12 @@
 """SYS-02 AuditService (Tier 1 fail-closed & Tier 2 outbox) and OutboxWorker (Stage B1.6)."""
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import threading
-from typing import Any, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import uuid
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -16,6 +16,33 @@ from app.services.contracts import AuditEventPayload
 from app.services.idempotency import is_expected_mysql_duplicate_key_error
 
 _RETRYABLE_MYSQL_ERRNOS = frozenset({1205, 1213, 2006, 2013})
+_SENSITIVE_KEY_FRAGMENTS = (
+    "password",
+    "token",
+    "secret",
+    "api_key",
+    "authorization",
+    "cookie",
+    "credential",
+    "private_key",
+    "ssn",
+    "pan",
+)
+
+
+def redact_sensitive_audit_data(obj: Any) -> Any:
+    """Recursively mask sensitive keys before returning audit payloads over API."""
+    if isinstance(obj, dict):
+        cleaned: Dict[str, Any] = {}
+        for k, v in obj.items():
+            if any(frag in str(k).lower() for frag in _SENSITIVE_KEY_FRAGMENTS):
+                cleaned[k] = "[REDACTED]"
+            else:
+                cleaned[k] = redact_sensitive_audit_data(v)
+        return cleaned
+    if isinstance(obj, list):
+        return [redact_sensitive_audit_data(item) for item in obj]
+    return obj
 
 
 class OutboxPayloadMismatchError(ValueError):
@@ -130,6 +157,110 @@ class AuditService:
         session.flush()
         return row
 
+    def list_audit_logs(
+        self,
+        session: Session,
+        *,
+        module: Optional[str] = None,
+        action: Optional[str] = None,
+        entity_type: Optional[str] = None,
+        entity_id: Optional[str] = None,
+        outcome: Optional[str] = None,
+        audit_tier: Optional[str] = None,
+        selected_workspace: Optional[str] = None,
+        correlation_id: Optional[str] = None,
+        start_date: Optional[date] = None,
+        end_date: Optional[date] = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> Tuple[List[AuditLog], int]:
+        """Query immutable audit_logs with deterministic ordering and pagination."""
+        stmt = select(AuditLog)
+        cnt_stmt = select(func.count()).select_from(AuditLog)
+        conds = []
+        if module:
+            conds.append(AuditLog.module == module.strip())
+        if action:
+            conds.append(AuditLog.action == action.strip())
+        if entity_type:
+            conds.append(AuditLog.entity_type == entity_type.strip())
+        if entity_id:
+            conds.append(AuditLog.entity_id == entity_id.strip())
+        if outcome:
+            conds.append(AuditLog.outcome == outcome.strip())
+        if audit_tier:
+            conds.append(AuditLog.audit_tier == audit_tier.strip())
+        if selected_workspace:
+            conds.append(AuditLog.selected_workspace == selected_workspace.strip())
+        if correlation_id:
+            conds.append(AuditLog.correlation_id == correlation_id.strip())
+        if start_date:
+            conds.append(AuditLog.timestamp >= datetime.combine(start_date, datetime.min.time()))
+        if end_date:
+            conds.append(AuditLog.timestamp <= datetime.combine(end_date, datetime.max.time()))
+
+        for cond in conds:
+            stmt = stmt.where(cond)
+            cnt_stmt = cnt_stmt.where(cond)
+
+        total = int(session.execute(cnt_stmt).scalar_one())
+        rows = (
+            session.execute(
+                stmt.order_by(AuditLog.timestamp.desc(), AuditLog.id.desc())
+                .limit(limit)
+                .offset(offset)
+            )
+            .scalars()
+            .all()
+        )
+        return list(rows), total
+
+    def list_outbox_entries(
+        self,
+        session: Session,
+        *,
+        status: Optional[str] = None,
+        correlation_id: Optional[str] = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> Tuple[List[AuditOutbox], int, Dict[str, int]]:
+        """Query Tier 2 audit_outbox entries with aggregate status counts."""
+        counts_rows = session.execute(
+            select(AuditOutbox.status, func.count(AuditOutbox.id)).group_by(AuditOutbox.status)
+        ).all()
+        status_counts: Dict[str, int] = {
+            "pending": 0,
+            "retrying": 0,
+            "delivered": 0,
+            "dead_letter": 0,
+        }
+        for st, cnt in counts_rows:
+            if st in status_counts:
+                status_counts[st] = int(cnt)
+
+        stmt = select(AuditOutbox)
+        cnt_stmt = select(func.count()).select_from(AuditOutbox)
+        conds = []
+        if status:
+            conds.append(AuditOutbox.status == status.strip())
+        if correlation_id:
+            conds.append(AuditOutbox.correlation_id == correlation_id.strip())
+        for cond in conds:
+            stmt = stmt.where(cond)
+            cnt_stmt = cnt_stmt.where(cond)
+
+        total = int(session.execute(cnt_stmt).scalar_one())
+        rows = (
+            session.execute(
+                stmt.order_by(AuditOutbox.created_at.desc(), AuditOutbox.id.desc())
+                .limit(limit)
+                .offset(offset)
+            )
+            .scalars()
+            .all()
+        )
+        return list(rows), total, status_counts
+
     def record_tier2_event(self, session: Session, event: AuditEventPayload) -> AuditOutbox:
         """Persist a Tier 2 durable outbox row inside the caller's active transaction."""
         if not session.in_transaction():
@@ -152,6 +283,110 @@ class AuditService:
         session.add(row)
         session.flush()
         return row
+
+    def list_audit_logs(
+        self,
+        session: Session,
+        *,
+        module: Optional[str] = None,
+        action: Optional[str] = None,
+        entity_type: Optional[str] = None,
+        entity_id: Optional[str] = None,
+        outcome: Optional[str] = None,
+        audit_tier: Optional[str] = None,
+        selected_workspace: Optional[str] = None,
+        correlation_id: Optional[str] = None,
+        start_date: Optional[date] = None,
+        end_date: Optional[date] = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> Tuple[List[AuditLog], int]:
+        """Query immutable audit_logs with deterministic ordering and pagination."""
+        stmt = select(AuditLog)
+        cnt_stmt = select(func.count()).select_from(AuditLog)
+        conds = []
+        if module:
+            conds.append(AuditLog.module == module.strip())
+        if action:
+            conds.append(AuditLog.action == action.strip())
+        if entity_type:
+            conds.append(AuditLog.entity_type == entity_type.strip())
+        if entity_id:
+            conds.append(AuditLog.entity_id == entity_id.strip())
+        if outcome:
+            conds.append(AuditLog.outcome == outcome.strip())
+        if audit_tier:
+            conds.append(AuditLog.audit_tier == audit_tier.strip())
+        if selected_workspace:
+            conds.append(AuditLog.selected_workspace == selected_workspace.strip())
+        if correlation_id:
+            conds.append(AuditLog.correlation_id == correlation_id.strip())
+        if start_date:
+            conds.append(AuditLog.timestamp >= datetime.combine(start_date, datetime.min.time()))
+        if end_date:
+            conds.append(AuditLog.timestamp <= datetime.combine(end_date, datetime.max.time()))
+
+        for cond in conds:
+            stmt = stmt.where(cond)
+            cnt_stmt = cnt_stmt.where(cond)
+
+        total = int(session.execute(cnt_stmt).scalar_one())
+        rows = (
+            session.execute(
+                stmt.order_by(AuditLog.timestamp.desc(), AuditLog.id.desc())
+                .limit(limit)
+                .offset(offset)
+            )
+            .scalars()
+            .all()
+        )
+        return list(rows), total
+
+    def list_outbox_entries(
+        self,
+        session: Session,
+        *,
+        status: Optional[str] = None,
+        correlation_id: Optional[str] = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> Tuple[List[AuditOutbox], int, Dict[str, int]]:
+        """Query Tier 2 audit_outbox entries with aggregate status counts."""
+        counts_rows = session.execute(
+            select(AuditOutbox.status, func.count(AuditOutbox.id)).group_by(AuditOutbox.status)
+        ).all()
+        status_counts: Dict[str, int] = {
+            "pending": 0,
+            "retrying": 0,
+            "delivered": 0,
+            "dead_letter": 0,
+        }
+        for st, cnt in counts_rows:
+            if st in status_counts:
+                status_counts[st] = int(cnt)
+
+        stmt = select(AuditOutbox)
+        cnt_stmt = select(func.count()).select_from(AuditOutbox)
+        conds = []
+        if status:
+            conds.append(AuditOutbox.status == status.strip())
+        if correlation_id:
+            conds.append(AuditOutbox.correlation_id == correlation_id.strip())
+        for cond in conds:
+            stmt = stmt.where(cond)
+            cnt_stmt = cnt_stmt.where(cond)
+
+        total = int(session.execute(cnt_stmt).scalar_one())
+        rows = (
+            session.execute(
+                stmt.order_by(AuditOutbox.created_at.desc(), AuditOutbox.id.desc())
+                .limit(limit)
+                .offset(offset)
+            )
+            .scalars()
+            .all()
+        )
+        return list(rows), total, status_counts
 
 
 class OutboxWorker:
