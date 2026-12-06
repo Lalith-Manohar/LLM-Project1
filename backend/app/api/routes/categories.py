@@ -61,6 +61,7 @@ def list_categories(
     page_size: int = Query(25, ge=1, le=100),
     search: Optional[str] = Query(default=None),
     is_active: Optional[bool] = Query(default=None),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ) -> PaginatedCategoryResponse:
     try:
@@ -90,6 +91,7 @@ def list_categories(
 )
 def get_category(
     category_id: int = Path(..., ge=1),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ) -> CategoryResponse:
     try:

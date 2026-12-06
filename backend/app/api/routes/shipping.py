@@ -45,6 +45,7 @@ def list_shipping_orders(
     order_status: Optional[str] = Query(default=None),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
     items, total = shipping_service.list_shipping_orders(
@@ -56,6 +57,7 @@ def list_shipping_orders(
 @router.get("/pick-lists", response_model=PickListResponse)
 def get_pick_list(
     order_id: Optional[int] = Query(default=None, gt=0),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
     return shipping_service.get_pick_list(db, order_id=order_id)
@@ -68,6 +70,7 @@ def list_shipments(
     search: Optional[str] = Query(default=None),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
     items, total = shipping_service.list_shipments(
@@ -100,7 +103,11 @@ def create_shipment(
 
 
 @router.get("/{shipment_id}", response_model=ShipmentResponse)
-def get_shipment(shipment_id: int, db: Session = Depends(get_db)):
+def get_shipment(
+    shipment_id: int,
+    _provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Session = Depends(get_db),
+):
     try:
         return shipping_service.get_shipment_detail(db, shipment_id)
     except ShippingNotFoundError as exc:
@@ -132,7 +139,11 @@ def generate_packing_slip(
 
 
 @router.get("/{shipment_id}/label", response_model=DispatchLabelResponse)
-def get_dispatch_label(shipment_id: int, db: Session = Depends(get_db)):
+def get_dispatch_label(
+    shipment_id: int,
+    _provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Session = Depends(get_db),
+):
     try:
         return shipping_service.get_dispatch_label(db, shipment_id)
     except (ShippingNotFoundError, ShippingConflictError) as exc:

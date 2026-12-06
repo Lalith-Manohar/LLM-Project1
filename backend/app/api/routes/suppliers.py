@@ -39,6 +39,7 @@ def list_suppliers(
     is_active: Optional[bool] = Query(default=None),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
     items, total = supplier_service.list_suppliers(
@@ -51,13 +52,18 @@ def list_suppliers(
 def get_resolved_lead_time(
     product_id: int,
     supplier_id: Optional[int] = Query(default=None, gt=0),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
     return supplier_service.resolve_supplier_lead_time(db, product_id=product_id, supplier_id=supplier_id)
 
 
 @router.get("/{supplier_id}", response_model=SupplierResponse)
-def get_supplier(supplier_id: int, db: Session = Depends(get_db)):
+def get_supplier(
+    supplier_id: int,
+    _provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Session = Depends(get_db),
+):
     try:
         return supplier_service.get_supplier(db, supplier_id)
     except (SupplierNotFoundError, SupplierConflictError) as exc:
@@ -119,6 +125,7 @@ def update_supplier_status(
 def list_supplier_products(
     supplier_id: int,
     include_inactive: bool = Query(default=False),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
     try:

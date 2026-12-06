@@ -3,10 +3,11 @@
 from decimal import Decimal
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.routes.categories import _normalize_workspace_header, get_audit_service
+from app.api.routes.categories import get_audit_service
+from app.core.provenance import RequestProvenance, get_request_provenance
 from app.db.session import get_db
 from app.schemas.product import (
     PaginatedProductResponse,
@@ -64,6 +65,7 @@ def list_products(
     max_price: Optional[Decimal] = Query(default=None, ge=Decimal("0.00")),
     sort_by: str = Query(default="stock_code"),
     sort_dir: str = Query(default="asc"),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ) -> PaginatedProductResponse:
     try:
@@ -99,6 +101,7 @@ def list_products(
 )
 def get_product(
     product_id: int = Path(..., ge=1),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ) -> ProductResponse:
     try:
@@ -119,8 +122,7 @@ def create_product(
     db: Session = Depends(get_db),
     inventory_initializer: InventoryInitializerProtocol = Depends(get_inventory_initializer),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None),
-    x_correlation_id: Optional[str] = Header(default=None),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> ProductResponse:
     try:
         product = product_service.create_product(
@@ -128,8 +130,8 @@ def create_product(
             payload,
             inventory_initializer=inventory_initializer,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except ProductCategoryNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
@@ -153,8 +155,7 @@ def update_product(
     fractional_checker: Optional[FractionalPolicyCheckerProtocol] = Depends(
         get_fractional_policy_checker
     ),
-    x_nexora_workspace: Optional[str] = Header(default=None),
-    x_correlation_id: Optional[str] = Header(default=None),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> ProductResponse:
     try:
         product = product_service.update_product(
@@ -163,8 +164,8 @@ def update_product(
             payload,
             audit_service=audit_service,
             fractional_checker=fractional_checker,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except (ProductNotFoundError, ProductCategoryNotFoundError) as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
@@ -187,8 +188,7 @@ def update_product_status(
     product_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None),
-    x_correlation_id: Optional[str] = Header(default=None),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> ProductResponse:
     try:
         product = product_service.update_product_status(
@@ -196,8 +196,8 @@ def update_product_status(
             product_id,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except ProductNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
@@ -215,6 +215,7 @@ def update_product_status(
 )
 def list_uom_conversions(
     product_id: int = Path(..., ge=1),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ) -> list[UomConversionResponse]:
     try:
@@ -235,8 +236,7 @@ def rollover_uom_conversion(
     product_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None),
-    x_correlation_id: Optional[str] = Header(default=None),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> UomConversionResponse:
     try:
         conv = product_service.rollover_uom_conversion(
@@ -244,8 +244,8 @@ def rollover_uom_conversion(
             product_id,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except ProductNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))

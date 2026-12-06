@@ -18,15 +18,19 @@ from app.main import app
 from app.models.audit import AuditLog, AuditOutbox
 from app.models.category import Category
 from app.models.customer import Customer
+from app.models.demand import DailyDemandObservation
 from app.models.demo_user import DemoUser
 from app.models.finance import CreditNote, Invoice, InvoiceItem, Payment, Refund
+from app.models.forecasting import Forecast, ModelRun
+from app.models.idempotency_record import IdempotencyRecord
 from app.models.inventory import Inventory
 from app.models.monitoring import Alert, AnomalyEvent
-from app.models.order import Order, OrderFulfillment, OrderItem
+from app.models.order import Order, OrderFulfillment, OrderFulfillmentItem, OrderItem
 from app.models.product import Product
+from app.models.uom_conversion import UomConversion
 from app.models.purchase_order import PurchaseOrder, PurchaseOrderItem
 from app.models.returns import Return
-from app.models.shipping import PackingSlip, Shipment
+from app.models.shipping import PackingSlip, Shipment, ShipmentEvent, ShipmentItem
 from app.models.supplier import Supplier
 from app.models.supplier_product import SupplierProduct
 from app.models.transaction import Transaction, TransactionItem
@@ -38,13 +42,19 @@ DOMAIN_TEST_TABLES = [
     AuditOutbox.__table__,
     Category.__table__,
     Product.__table__,
+    UomConversion.__table__,
     Inventory.__table__,
+    DailyDemandObservation.__table__,
+    ModelRun.__table__,
+    Forecast.__table__,
     Supplier.__table__,
     SupplierProduct.__table__,
     Customer.__table__,
     Order.__table__,
     OrderItem.__table__,
     OrderFulfillment.__table__,
+    OrderFulfillmentItem.__table__,
+    IdempotencyRecord.__table__,
     Transaction.__table__,
     TransactionItem.__table__,
     PurchaseOrder.__table__,
@@ -56,7 +66,9 @@ DOMAIN_TEST_TABLES = [
     CreditNote.__table__,
     Refund.__table__,
     Shipment.__table__,
+    ShipmentItem.__table__,
     PackingSlip.__table__,
+    ShipmentEvent.__table__,
     Alert.__table__,
     AnomalyEvent.__table__,
 ]
@@ -226,6 +238,13 @@ def _seed_authz_users(SessionLocal) -> None:
                 display_name="Inventory Staff",
                 access_level="inventory_staff",
                 assigned_workspace="inventory_staff",
+                is_active=True,
+            ),
+            DemoUser(
+                user_key="demo_finance_staff",
+                display_name="Finance Staff",
+                access_level="finance_staff",
+                assigned_workspace="finance_staff",
                 is_active=True,
             ),
             DemoUser(
@@ -474,5 +493,177 @@ def test_four_newly_hardened_routes_enforce_demo_user_and_reject_bypass():
             headers=sm_headers,
         )
         assert ship_resp.status_code == 404
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_remaining_34_endpoints_enforce_demo_user_and_workspace_authz():
+    SessionLocal = _make_session(DOMAIN_TEST_TABLES)
+
+    def override_get_db():
+        db = SessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    _seed_authz_users(SessionLocal)
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        client = TestClient(app)
+
+        # All 34 endpoints (orders: 8, products: 7, m14_planner: 3, operational GETs: 16)
+        endpoints = [
+            # A. M05 Orders (8)
+            ("GET", "/api/v1/orders", None, 200),
+            ("GET", "/api/v1/orders/99999", None, 404),
+            ("POST", "/api/v1/orders", {"customer_id": 99999, "items": [{"product_id": 99999, "quantity": "1"}]}, 404),
+            ("PUT", "/api/v1/orders/99999", {"notes": "update"}, 404),
+            ("POST", "/api/v1/orders/99999/confirm", {}, 404),
+            (
+                "POST",
+                "/api/v1/orders/99999/fulfill",
+                {"idempotency_key": "authz-fulfill-1", "items": [{"order_item_id": 99999, "quantity_fulfilled": "1"}]},
+                404,
+            ),
+            (
+                "POST",
+                "/api/v1/orders/99999/fulfillments/99999/reverse",
+                {"idempotency_key": "authz-rev-1", "reason": "audit test"},
+                404,
+            ),
+            ("POST", "/api/v1/orders/99999/cancel", {"reason": "audit test"}, 404),
+            # B. M01 Products (7) — POST/PUT/PATCH/UoM tested below with created product ID
+            ("GET", "/api/v1/products", None, 200),
+            ("GET", "/api/v1/products/99999", None, 404),
+            ("POST", "/api/v1/products", {"stock_code": "AUTHZ-SKU-1", "description": "Authz Widget", "base_uom": "unit", "current_unit_price": "10.00"}, 201),
+            ("PUT", "/api/v1/products/99999", {"description": "Missing", "current_unit_price": "12.00"}, 404),
+            ("PATCH", "/api/v1/products/99999/status", {"is_active": False}, 404),
+            ("GET", "/api/v1/products/99999/uom-conversions", None, 404),
+            ("POST", "/api/v1/products/99999/uom-conversions", {"uom_code": "box", "conversion_to_base": "12.0000"}, 404),
+            # C. M14 Planner (3)
+            ("GET", "/api/v1/planner/recommendations", None, 200),
+            ("POST", "/api/v1/planner/evaluate-sku", {"stock_code": "NONEXISTENT", "horizon_days": 30}, 404),
+            ("POST", "/api/v1/planner/refresh", {"horizon_days": 30}, 200),
+            # D. Operational GETs (16)
+            ("GET", "/api/v1/categories", None, 200),
+            ("GET", "/api/v1/categories/99999", None, 404),
+            ("GET", "/api/v1/customers", None, 200),
+            ("GET", "/api/v1/customers/99999", None, 404),
+            ("GET", "/api/v1/sales", None, 200),
+            ("GET", "/api/v1/sales/summary", None, 200),
+            ("GET", "/api/v1/sales/99999", None, 404),
+            ("GET", "/api/v1/shipping/orders", None, 200),
+            ("GET", "/api/v1/shipping/pick-lists", None, 200),
+            ("GET", "/api/v1/shipping", None, 200),
+            ("GET", "/api/v1/shipping/99999", None, 404),
+            ("GET", "/api/v1/shipping/99999/label", None, 404),
+            ("GET", "/api/v1/suppliers", None, 200),
+            ("GET", "/api/v1/suppliers/lead-time/99999", None, 200),
+            ("GET", "/api/v1/suppliers/99999", None, 404),
+            ("GET", "/api/v1/suppliers/99999/products", None, 404),
+        ]
+
+        sm_headers = {
+            "X-NEXORA-Workspace": "store_manager",
+            "X-NEXORA-Demo-User": "demo_store_manager",
+        }
+
+        for method, path, body, expected_status in endpoints:
+            assert (
+                client.request(
+                    method, path, json=body, headers={"X-NEXORA-Workspace": "store_manager"}
+                ).status_code
+                == 403
+            ), f"{method} {path} allowed missing demo user"
+            assert (
+                client.request(
+                    method,
+                    path,
+                    json=body,
+                    headers={"X-NEXORA-Workspace": "store_manager", "X-NEXORA-Demo-User": "unknown_user"},
+                ).status_code
+                == 403
+            ), f"{method} {path} allowed unknown demo user"
+            assert (
+                client.request(
+                    method,
+                    path,
+                    json=body,
+                    headers={"X-NEXORA-Workspace": "finance_staff", "X-NEXORA-Demo-User": "demo_inactive"},
+                ).status_code
+                == 403
+            ), f"{method} {path} allowed inactive demo user"
+            assert (
+                client.request(
+                    method,
+                    path,
+                    json=body,
+                    headers={
+                        "X-NEXORA-Workspace": "store_manager",
+                        "X-NEXORA-Demo-User": "demo_inventory_staff",
+                    },
+                ).status_code
+                == 403
+            ), f"{method} {path} allowed spoofed workspace"
+
+            r_valid = client.request(method, path, json=body, headers=sm_headers)
+            assert r_valid.status_code == expected_status, (
+                f"{method} {path} expected {expected_status}, got {r_valid.status_code}: {r_valid.text}"
+            )
+
+        # M14 role restriction: finance_staff blocked on all 3 M14 endpoints
+        fin_headers = {
+            "X-NEXORA-Workspace": "finance_staff",
+            "X-NEXORA-Demo-User": "demo_finance_staff",
+        }
+        assert client.get("/api/v1/planner/recommendations", headers=fin_headers).status_code == 403
+        assert (
+            client.post(
+                "/api/v1/planner/evaluate-sku",
+                json={"stock_code": "NONEXISTENT", "horizon_days": 30},
+                headers=fin_headers,
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                "/api/v1/planner/refresh",
+                json={"horizon_days": 30},
+                headers=fin_headers,
+            ).status_code
+            == 403
+        )
+
+        # M01 Products positive lifecycle on created product (PUT / PATCH / UoM GET & POST)
+        p_list = client.get("/api/v1/products", headers=sm_headers)
+        assert p_list.status_code == 200
+        pid = p_list.json()["items"][0]["id"]
+        assert (
+            client.put(
+                f"/api/v1/products/{pid}",
+                json={"description": "Authz Widget Updated", "current_unit_price": "12.00"},
+                headers=sm_headers,
+            ).status_code
+            == 200
+        )
+        assert (
+            client.patch(
+                f"/api/v1/products/{pid}/status",
+                json={"is_active": False},
+                headers=sm_headers,
+            ).status_code
+            == 200
+        )
+        assert client.get(f"/api/v1/products/{pid}/uom-conversions", headers=sm_headers).status_code == 200
+        assert (
+            client.post(
+                f"/api/v1/products/{pid}/uom-conversions",
+                json={"uom_code": "box", "conversion_to_base": "12.0000"},
+                headers=sm_headers,
+            ).status_code
+            == 201
+        )
     finally:
         app.dependency_overrides.clear()

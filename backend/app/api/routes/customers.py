@@ -39,6 +39,7 @@ def list_customers(
     sort_dir: str = Query(default="asc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
     try:
@@ -58,7 +59,11 @@ def list_customers(
 
 
 @router.get("/{customer_id}", response_model=CustomerResponse)
-def get_customer(customer_id: int, db: Session = Depends(get_db)):
+def get_customer(
+    customer_id: int,
+    _provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Session = Depends(get_db),
+):
     try:
         row = customer_service.get_customer(db, customer_id)
         return _customer_response_with_summary(db, customer_id, row)

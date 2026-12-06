@@ -2,10 +2,10 @@
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.provenance import normalize_workspace_header
+from app.core.provenance import RequestProvenance, get_request_provenance
 from app.db.session import get_db
 from app.schemas.order import (
     OrderActionRequest,
@@ -37,6 +37,7 @@ def list_orders(
     search: Optional[str] = Query(default=None),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
     items, total = order_service.list_orders(
@@ -46,7 +47,11 @@ def list_orders(
 
 
 @router.get("/{order_id}", response_model=OrderResponse)
-def get_order(order_id: int, db: Session = Depends(get_db)):
+def get_order(
+    order_id: int,
+    _provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Session = Depends(get_db),
+):
     try:
         return order_service.get_order(db, order_id)
     except OrderNotFoundError as exc:
@@ -56,13 +61,12 @@ def get_order(order_id: int, db: Session = Depends(get_db)):
 @router.post("", response_model=OrderResponse, status_code=status.HTTP_201_CREATED)
 def create_order(
     payload: OrderCreate,
-    x_nexora_workspace: Optional[str] = Header(default=None),
+    provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
     try:
         with db.begin():
-            return order_service.create_order(db, payload, workspace=ws)
+            return order_service.create_order(db, payload, workspace=provenance.selected_workspace)
     except (OrderNotFoundError, OrderConflictError, OrderValidationError) as exc:
         raise _handle_err(exc) from exc
 
@@ -71,13 +75,12 @@ def create_order(
 def update_order(
     order_id: int,
     payload: OrderUpdate,
-    x_nexora_workspace: Optional[str] = Header(default=None),
+    provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
     try:
         with db.begin():
-            return order_service.update_order(db, order_id, payload, workspace=ws)
+            return order_service.update_order(db, order_id, payload, workspace=provenance.selected_workspace)
     except (OrderNotFoundError, OrderConflictError, OrderValidationError) as exc:
         raise _handle_err(exc) from exc
 
@@ -86,14 +89,16 @@ def update_order(
 def confirm_order(
     order_id: int,
     payload: Optional[OrderActionRequest] = None,
-    x_nexora_workspace: Optional[str] = Header(default=None),
+    provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
     try:
         with db.begin():
             return order_service.confirm_order(
-                db, order_id, workspace=ws, operator_ref=payload.operator_ref if payload else None
+                db,
+                order_id,
+                workspace=provenance.selected_workspace,
+                operator_ref=payload.operator_ref if payload else None,
             )
     except (OrderNotFoundError, OrderConflictError, OrderValidationError) as exc:
         raise _handle_err(exc) from exc
@@ -103,13 +108,14 @@ def confirm_order(
 def fulfill_order(
     order_id: int,
     payload: OrderFulfillRequest,
-    x_nexora_workspace: Optional[str] = Header(default=None),
+    provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
     try:
         with db.begin():
-            return order_service.fulfill_order(db, order_id, payload, workspace=ws)
+            return order_service.fulfill_order(
+                db, order_id, payload, workspace=provenance.selected_workspace
+            )
     except (OrderNotFoundError, OrderConflictError, OrderValidationError) as exc:
         raise _handle_err(exc) from exc
 
@@ -119,13 +125,14 @@ def reverse_fulfillment(
     order_id: int,
     fulfillment_id: int,
     payload: OrderReverseFulfillmentRequest,
-    x_nexora_workspace: Optional[str] = Header(default=None),
+    provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
     try:
         with db.begin():
-            return order_service.reverse_fulfillment(db, order_id, fulfillment_id, payload, workspace=ws)
+            return order_service.reverse_fulfillment(
+                db, order_id, fulfillment_id, payload, workspace=provenance.selected_workspace
+            )
     except (OrderNotFoundError, OrderConflictError, OrderValidationError) as exc:
         raise _handle_err(exc) from exc
 
@@ -134,17 +141,16 @@ def reverse_fulfillment(
 def cancel_order(
     order_id: int,
     payload: Optional[OrderActionRequest] = None,
-    x_nexora_workspace: Optional[str] = Header(default=None),
+    provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
-    ws = normalize_workspace_header(x_nexora_workspace)
     try:
         with db.begin():
             return order_service.cancel_order(
                 db,
                 order_id,
                 reason=payload.reason if payload else None,
-                workspace=ws,
+                workspace=provenance.selected_workspace,
                 operator_ref=payload.operator_ref if payload else None,
             )
     except (OrderNotFoundError, OrderConflictError, OrderValidationError) as exc:

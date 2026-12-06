@@ -39,6 +39,7 @@ def list_sales(
     date_to: Optional[date] = Query(default=None),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
     try:
@@ -61,13 +62,18 @@ def list_sales(
 @router.get("/summary", response_model=SalesSummaryResponse)
 def get_sales_summary(
     source_origin: str = Query(default="operational"),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ):
     return sales_service.get_sales_summary(db, source_origin=source_origin)
 
 
 @router.get("/{sale_id}", response_model=SaleResponse)
-def get_sale(sale_id: int, db: Session = Depends(get_db)):
+def get_sale(
+    sale_id: int,
+    _provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Session = Depends(get_db),
+):
     try:
         return sales_service.get_sale(db, sale_id)
     except SaleNotFoundError as exc:
