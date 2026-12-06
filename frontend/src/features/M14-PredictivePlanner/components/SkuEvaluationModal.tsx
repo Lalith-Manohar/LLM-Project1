@@ -1,17 +1,48 @@
 import { useState } from 'react'
-import { Check, Copy, X } from 'lucide-react'
+import { ArrowRight, Check, Copy, X } from 'lucide-react'
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@/components/shared'
 import type { PlannerSkuEvaluation } from '../types'
 
 interface SkuEvaluationModalProps {
   evaluation: PlannerSkuEvaluation
   onClose: () => void
+  onSendToSimulator?: (evaluation: PlannerSkuEvaluation) => void
 }
 
-export function SkuEvaluationModal({ evaluation, onClose }: SkuEvaluationModalProps) {
+export function SkuEvaluationModal({
+  evaluation,
+  onClose,
+  onSendToSimulator,
+}: SkuEvaluationModalProps) {
   const [copied, setCopied] = useState(false)
   const { stock_metrics, supplier_info, calculation, handoff_payload } = evaluation
   const serializedPayload = JSON.stringify(handoff_payload, null, 2)
+
+  const chartItems: Array<{
+    label: string
+    value: number | null
+    barClass: string
+  }> = [
+    {
+      label: 'Projected Available Stock',
+      value: stock_metrics.projected_available_stock,
+      barClass: 'bg-emerald-600',
+    },
+    {
+      label: 'Lead-Time Demand',
+      value: calculation.lead_time_demand,
+      barClass: 'bg-indigo-600',
+    },
+    {
+      label: 'Replenishment Risk Threshold',
+      value: calculation.replenishment_risk_threshold,
+      barClass: 'bg-amber-600',
+    },
+  ]
+  const maxChartVal = Math.max(
+    1,
+    ...chartItems.map((item) => (item.value !== null ? Math.max(0, item.value) : 0))
+  )
 
   const handleCopy = async () => {
     try {
@@ -102,24 +133,80 @@ export function SkuEvaluationModal({ evaluation, onClose }: SkuEvaluationModalPr
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-3 rounded-lg border border-slate-200 p-3">
             <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Replenishment Comparison ({evaluation.base_uom})
+              </span>
+              <span className="text-[11px] text-slate-500">
+                {calculation.forecast_horizon_days}d Horizon
+              </span>
+            </div>
+            <div className="space-y-2.5">
+              {chartItems.map((item) => {
+                const isUnavailable = item.value === null
+                const numericVal = item.value !== null ? Math.max(0, item.value) : 0
+                const widthPct = Math.min(100, Math.round((numericVal / maxChartVal) * 100))
+                return (
+                  <div key={item.label} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-700">{item.label}</span>
+                      <span className="tabular-nums text-slate-900">
+                        {isUnavailable
+                          ? 'UNAVAILABLE'
+                          : `${numericVal.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${evaluation.base_uom}`}
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      {!isUnavailable && (
+                        <div
+                          className={`h-full rounded-full ${item.barClass} transition-all duration-300`}
+                          style={{ width: `${Math.max(numericVal > 0 ? 4 : 0, widthPct)}%` }}
+                        />
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+            {(calculation.lead_time_demand === null ||
+              calculation.replenishment_risk_threshold === null) && (
+              <p className="text-[11px] text-slate-500">
+                Lead-time demand and replenishment risk threshold are unavailable because no verified supplier lead time is configured.
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
                 Send to Purchase Planner (M11) Handoff Payload
               </span>
-              <Button type="button" size="sm" variant="outline" onClick={() => void handleCopy()}>
-                {copied ? (
-                  <>
-                    <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
-                    Copied JSON
-                  </>
-                ) : (
-                  <>
-                    <Copy className="mr-1.5 h-3.5 w-3.5" />
-                    Copy M11 Payload
-                  </>
+              <div className="flex items-center gap-2">
+                {onSendToSimulator && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => onSendToSimulator(evaluation)}
+                  >
+                    Send to Purchase Simulator
+                    <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                  </Button>
                 )}
-              </Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => void handleCopy()}>
+                  {copied ? (
+                    <>
+                      <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+                      Copied JSON
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="mr-1.5 h-3.5 w-3.5" />
+                      Copy M11 Payload
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
             <pre className="max-h-48 overflow-auto rounded-lg bg-slate-900 p-3 font-mono text-xs text-slate-100">
               {serializedPayload}

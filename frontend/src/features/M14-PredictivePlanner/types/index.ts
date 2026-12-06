@@ -120,3 +120,29 @@ export interface InventoryRecommendResponse {
   model_used: string
   timestamp: string
 }
+
+export interface PlannerRefreshRequest {
+  horizon_days: number
+  search?: string | null
+}
+
+export interface PlannerRefreshResponse {
+  horizon_days: number
+  evaluated_skus: number
+  critical_risks: number
+  elevated_risks: number
+  safe_skus: number
+  unavailable_skus: number
+  alerts_created: number
+  alerts_suppressed: number
+  failures: string[]
+  refreshed_at: string
+}
+
+export interface PurchaseSimulatorPrefill {
+  product_id: number
+  stock_code: string
+  recommended_order_qty: number
+  supplier_id?: number | null
+  horizon_days?: number
+}

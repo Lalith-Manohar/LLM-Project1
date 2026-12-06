@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   Button,
   Card,
@@ -16,10 +16,19 @@ import type { WorkspaceId } from '@/types/workspace'
 import { calculateSimulation, formatM11ApiError } from '../services/m11Api'
 import type { ForecastHorizon, LeadTimeRiskStatus, SimulatorCalculateResponse } from '../types'
 
+interface SimulatorPrefill {
+  product_id: number
+  stock_code: string
+  recommended_order_qty: number
+  supplier_id?: number | null
+  horizon_days?: number
+}
+
 interface SimulatorPanelProps {
   products: Product[]
   suppliers: Supplier[]
   workspace: WorkspaceId
+  initialPrefill?: SimulatorPrefill | null
   onDraftPoFromSimulation?: (prefill: {
     productId: number
     supplierId: number | null
@@ -40,15 +49,46 @@ export function SimulatorPanel({
   products,
   suppliers,
   workspace,
+  initialPrefill = null,
   onDraftPoFromSimulation,
 }: SimulatorPanelProps) {
-  const [productId, setProductId] = useState(products[0] ? String(products[0].id) : '')
-  const [supplierId, setSupplierId] = useState('')
-  const [horizon, setHorizon] = useState<ForecastHorizon>(30)
+  const [productId, setProductId] = useState(
+    initialPrefill ? String(initialPrefill.product_id) : products[0] ? String(products[0].id) : ''
+  )
+  const [supplierId, setSupplierId] = useState(
+    initialPrefill?.supplier_id ? String(initialPrefill.supplier_id) : ''
+  )
+  const [horizon, setHorizon] = useState<ForecastHorizon>(
+    initialPrefill?.horizon_days === 7 ||
+      initialPrefill?.horizon_days === 15 ||
+      initialPrefill?.horizon_days === 30 ||
+      initialPrefill?.horizon_days === 90
+      ? initialPrefill.horizon_days
+      : 30
+  )
   const [forecastOverride, setForecastOverride] = useState('')
   const [safetyFactorOverride, setSafetyFactorOverride] = useState('')
   const [leadTimeOverride, setLeadTimeOverride] = useState('')
-  const [simulatedPoQty, setSimulatedPoQty] = useState('0')
+  const [simulatedPoQty, setSimulatedPoQty] = useState(
+    initialPrefill ? String(initialPrefill.recommended_order_qty) : '0'
+  )
+
+  useEffect(() => {
+    if (!initialPrefill) return
+    setProductId(String(initialPrefill.product_id))
+    if (initialPrefill.supplier_id) {
+      setSupplierId(String(initialPrefill.supplier_id))
+    }
+    if (
+      initialPrefill.horizon_days === 7 ||
+      initialPrefill.horizon_days === 15 ||
+      initialPrefill.horizon_days === 30 ||
+      initialPrefill.horizon_days === 90
+    ) {
+      setHorizon(initialPrefill.horizon_days)
+    }
+    setSimulatedPoQty(String(initialPrefill.recommended_order_qty))
+  }, [initialPrefill])
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -103,6 +143,11 @@ export function SimulatorPanel({
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {initialPrefill && (
+            <div className="mb-4 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-900">
+              Prefilled from M14 Predictive Planner: <span className="font-mono font-semibold">{initialPrefill.stock_code}</span> (Product #{initialPrefill.product_id}), Recommended Order Qty: <span className="font-semibold">{initialPrefill.recommended_order_qty}</span>.
+            </div>
+          )}
           {error && (
             <div className="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">
               {error}

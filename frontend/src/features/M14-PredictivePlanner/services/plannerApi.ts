@@ -5,6 +5,8 @@ import type {
   InventoryRecommendRequest,
   InventoryRecommendResponse,
   PlannerRecommendationsResponse,
+  PlannerRefreshRequest,
+  PlannerRefreshResponse,
   RiskStatus,
 } from '../types'
 
@@ -14,6 +16,11 @@ function workspaceHeaders(workspace: WorkspaceId) {
 
 export function formatPlannerApiError(err: unknown): string {
   if (err instanceof ApiError) {
+    if (err.status === 409) {
+      return typeof err.detail === 'string' && err.detail
+        ? `Refresh already in progress: ${err.detail}`
+        : 'A portfolio refresh is already running. Please wait and try again.'
+    }
     if (typeof err.detail === 'string' && err.detail) return err.detail
     return err.message || 'Predictive Planner API request failed.'
   }
@@ -63,6 +70,15 @@ export async function requestInventoryRecommendation(
   workspace: WorkspaceId
 ): Promise<InventoryRecommendResponse> {
   return apiClient.post<InventoryRecommendResponse>('/api/v1/inventory/recommend', payload, {
+    headers: workspaceHeaders(workspace),
+  })
+}
+
+export async function refreshPlannerPortfolio(
+  payload: PlannerRefreshRequest,
+  workspace: WorkspaceId
+): Promise<PlannerRefreshResponse> {
+  return apiClient.post<PlannerRefreshResponse>('/api/v1/planner/refresh', payload, {
     headers: workspaceHeaders(workspace),
   })
 }

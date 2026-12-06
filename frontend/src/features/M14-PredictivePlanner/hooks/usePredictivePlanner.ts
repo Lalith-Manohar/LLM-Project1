@@ -4,9 +4,11 @@ import {
   evaluatePlannerSku,
   fetchPlannerRecommendations,
   formatPlannerApiError,
+  refreshPlannerPortfolio,
 } from '../services/plannerApi'
 import type {
   PlannerRecommendationsResponse,
+  PlannerRefreshResponse,
   PlannerSkuEvaluation,
   RiskStatus,
 } from '../types'
@@ -23,6 +25,10 @@ export function usePredictivePlanner(workspace: WorkspaceId) {
 
   const [selectedEvaluation, setSelectedEvaluation] = useState<PlannerSkuEvaluation | null>(null)
   const [evaluatingSku, setEvaluatingSku] = useState<boolean>(false)
+
+  const [refreshing, setRefreshing] = useState<boolean>(false)
+  const [refreshResult, setRefreshResult] = useState<PlannerRefreshResponse | null>(null)
+  const [refreshError, setRefreshError] = useState<string | null>(null)
 
   const loadRecommendations = useCallback(async () => {
     setLoading(true)
@@ -68,6 +74,27 @@ export function usePredictivePlanner(workspace: WorkspaceId) {
     [horizonDays, workspace]
   )
 
+  const refreshAndEmitAlerts = useCallback(async () => {
+    if (refreshing) return
+    setRefreshing(true)
+    setRefreshError(null)
+    try {
+      const res = await refreshPlannerPortfolio(
+        {
+          horizon_days: horizonDays,
+          search: searchQuery.trim() || null,
+        },
+        workspace
+      )
+      setRefreshResult(res)
+      await loadRecommendations()
+    } catch (err) {
+      setRefreshError(formatPlannerApiError(err))
+    } finally {
+      setRefreshing(false)
+    }
+  }, [horizonDays, loadRecommendations, refreshing, searchQuery, workspace])
+
   return {
     horizonDays,
     setHorizonDays: (h: number) => {
@@ -94,5 +121,9 @@ export function usePredictivePlanner(workspace: WorkspaceId) {
     setSelectedEvaluation,
     evaluatingSku,
     inspectSku,
+    refreshing,
+    refreshResult,
+    refreshError,
+    refreshAndEmitAlerts,
   }
 }

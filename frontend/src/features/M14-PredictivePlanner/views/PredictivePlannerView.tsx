@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ArrowRight, RefreshCw, Search, ShieldAlert } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { ArrowRight, BellRing, RefreshCw, Search, ShieldAlert } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -21,7 +22,7 @@ import { InventoryRecommendPanel, type RecommendPrefill } from '../components/In
 import { PlannerKpiCards } from '../components/PlannerKpiCards'
 import { SkuEvaluationModal } from '../components/SkuEvaluationModal'
 import { usePredictivePlanner } from '../hooks/usePredictivePlanner'
-import type { RiskStatus } from '../types'
+import type { PlannerSkuEvaluation, PurchaseSimulatorPrefill, RiskStatus } from '../types'
 
 const HORIZON_OPTIONS = [7, 15, 30, 90]
 
@@ -33,6 +34,7 @@ const RISK_BADGE_CLASSES: Record<RiskStatus, string> = {
 }
 
 export function PredictivePlannerView() {
+  const navigate = useNavigate()
   const { activeWorkspace } = useWorkspace()
   const [calcPrefill, setCalcPrefill] = useState<RecommendPrefill | null>(null)
   const {
@@ -52,7 +54,32 @@ export function PredictivePlannerView() {
     setSelectedEvaluation,
     evaluatingSku,
     inspectSku,
+    refreshing,
+    refreshResult,
+    refreshError,
+    refreshAndEmitAlerts,
   } = usePredictivePlanner(activeWorkspace)
+
+  const handleSendToSimulator = (evaluation: PlannerSkuEvaluation) => {
+    const recommendedOrderQty =
+      evaluation.handoff_payload.suggested_order_qty > 0
+        ? evaluation.handoff_payload.suggested_order_qty
+        : evaluation.calculation.recommended_reorder_qty
+    const prefill: PurchaseSimulatorPrefill = {
+      product_id: evaluation.product_id,
+      stock_code: evaluation.stock_code,
+      recommended_order_qty: recommendedOrderQty,
+      supplier_id: evaluation.supplier_info.supplier_id,
+      horizon_days: evaluation.calculation.forecast_horizon_days,
+    }
+    setSelectedEvaluation(null)
+    navigate('/dashboard/M11', {
+      state: {
+        tab: 'simulator',
+        prefill,
+      },
+    })
+  }
 
   return (
     <div className="space-y-6">
@@ -85,8 +112,75 @@ export function PredictivePlannerView() {
             <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void refreshAndEmitAlerts()}
+            disabled={refreshing}
+          >
+            <BellRing className="mr-1.5 h-3.5 w-3.5" />
+            {refreshing ? 'Refreshing & Emitting Alerts...' : 'Refresh & Emit Alerts'}
+          </Button>
         </div>
       </div>
+
+      {refreshError && (
+        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          {refreshError}
+        </div>
+      )}
+
+      {refreshResult && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">
+              Portfolio Refresh Summary ({refreshResult.horizon_days}d Horizon)
+            </CardTitle>
+            <CardDescription>
+              Refreshed at {new Date(refreshResult.refreshed_at).toLocaleString()}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4 lg:grid-cols-7">
+              <div className="rounded border border-slate-200 bg-slate-50 p-2">
+                <div className="text-slate-500">Evaluated SKUs</div>
+                <div className="text-base font-semibold text-slate-900">{refreshResult.evaluated_skus}</div>
+              </div>
+              <div className="rounded border border-red-200 bg-red-50 p-2">
+                <div className="text-red-700">Critical Risks</div>
+                <div className="text-base font-semibold text-red-900">{refreshResult.critical_risks}</div>
+              </div>
+              <div className="rounded border border-amber-200 bg-amber-50 p-2">
+                <div className="text-amber-800">Elevated Risks</div>
+                <div className="text-base font-semibold text-amber-900">{refreshResult.elevated_risks}</div>
+              </div>
+              <div className="rounded border border-emerald-200 bg-emerald-50 p-2">
+                <div className="text-emerald-700">Safe SKUs</div>
+                <div className="text-base font-semibold text-emerald-900">{refreshResult.safe_skus}</div>
+              </div>
+              <div className="rounded border border-slate-200 bg-slate-100 p-2">
+                <div className="text-slate-600">Unavailable SKUs</div>
+                <div className="text-base font-semibold text-slate-800">{refreshResult.unavailable_skus}</div>
+              </div>
+              <div className="rounded border border-indigo-200 bg-indigo-50 p-2">
+                <div className="text-indigo-700">Alerts Created</div>
+                <div className="text-base font-semibold text-indigo-900">{refreshResult.alerts_created}</div>
+              </div>
+              <div className="rounded border border-slate-200 bg-slate-50 p-2">
+                <div className="text-slate-600">Alerts Suppressed</div>
+                <div className="text-base font-semibold text-slate-900">{refreshResult.alerts_suppressed}</div>
+              </div>
+            </div>
+            {refreshResult.failures.length > 0 ? (
+              <div className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                Failures ({refreshResult.failures.length}): {refreshResult.failures.join('; ')}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500">Failures: 0</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <PlannerKpiCards
         summary={data?.summary ?? null}
@@ -275,6 +369,7 @@ export function PredictivePlannerView() {
         <SkuEvaluationModal
           evaluation={selectedEvaluation}
           onClose={() => setSelectedEvaluation(null)}
+          onSendToSimulator={handleSendToSimulator}
         />
       )}
     </div>

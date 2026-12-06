@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   Button,
   Card,
@@ -36,10 +37,25 @@ import type { POStatus, PurchaseOrder } from './types'
 
 type M11Tab = 'orders' | 'simulator' | 'settings'
 
+interface M11LocationState {
+  tab?: M11Tab
+  prefill?: {
+    product_id: number
+    stock_code: string
+    recommended_order_qty: number
+    supplier_id?: number | null
+    horizon_days?: number
+  }
+}
+
 export function M11Page() {
   const { activeWorkspace } = useWorkspace()
+  const location = useLocation()
+  const locationState = (location.state as M11LocationState | null) ?? null
 
-  const [activeTab, setActiveTab] = useState<M11Tab>('orders')
+  const [activeTab, setActiveTab] = useState<M11Tab>(
+    locationState?.tab === 'simulator' ? 'simulator' : 'orders'
+  )
   const [orders, setOrders] = useState<PurchaseOrder[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -392,6 +408,7 @@ export function M11Page() {
           products={products}
           suppliers={suppliers}
           workspace={activeWorkspace}
+          initialPrefill={locationState?.prefill ?? null}
           onDraftPoFromSimulation={(prefill) => {
             setEditingPo(null)
             setSimPrefill(prefill)
