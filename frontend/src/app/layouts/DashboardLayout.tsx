@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Bell, Menu, Moon, Search, Sun, User, Users } from 'lucide-react'
 import { Sidebar } from '@/components/navigation/Sidebar'
@@ -13,6 +13,8 @@ import {
 } from '@/components/shared'
 import { useTheme } from '@/contexts/ThemeContext'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
+import { alertsApi } from '@/services/alertsApi'
+import type { AlertItem } from '@/types/sys03'
 import { getWorkspaceById } from '@/utils/modules'
 
 interface DashboardLayoutProps {
@@ -29,6 +31,30 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [activeAlertCount, setActiveAlertCount] = useState<number>(0)
+  const [recentAlerts, setRecentAlerts] = useState<AlertItem[]>([])
+
+  const refreshHeaderAlerts = useCallback(async () => {
+    try {
+      const res = await alertsApi.listAlerts(
+        { alert_status: 'active', limit: 5 },
+        activeWorkspace,
+      )
+      setActiveAlertCount(res?.active_count ?? 0)
+      setRecentAlerts(res?.items ?? [])
+    } catch {
+      // Keep header resilient when backend is offline or mocked in unrelated tests
+    }
+  }, [activeWorkspace])
+
+  useEffect(() => {
+    void refreshHeaderAlerts()
+    const onUpdated = () => {
+      void refreshHeaderAlerts()
+    }
+    window.addEventListener('nexora-alerts-updated', onUpdated)
+    return () => window.removeEventListener('nexora-alerts-updated', onUpdated)
+  }, [refreshHeaderAlerts])
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--nx-bg-app)] text-[var(--nx-text-primary)]">
@@ -82,8 +108,17 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                   setNotificationsOpen((prev) => !prev)
                   setProfileOpen(false)
                 }}
+                className="relative"
               >
                 <Bell className="h-3.5 w-3.5" />
+                {activeAlertCount > 0 && (
+                  <span
+                    data-testid="header-alert-count"
+                    className="ml-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white"
+                  >
+                    {activeAlertCount}
+                  </span>
+                )}
               </Button>
 
               {notificationsOpen && (
@@ -104,11 +139,30 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                       Open Center
                     </Link>
                   </div>
-                  <EmptyState
-                    title="No notifications"
-                    description="Alert generation (SYS-03) is not connected yet."
-                    className="py-5"
-                  />
+                  {recentAlerts.length === 0 ? (
+                    <EmptyState
+                      title="No notifications"
+                      description="No active alerts for the current workspace."
+                      className="py-5"
+                    />
+                  ) : (
+                    <ul className="space-y-2 text-xs">
+                      {recentAlerts.map((a) => (
+                        <li
+                          key={a.id}
+                          className="rounded border border-slate-200 p-2 dark:border-slate-700"
+                        >
+                          <div className="flex items-center justify-between font-semibold">
+                            <span>{a.severity}</span>
+                            <span className="font-mono text-[10px] text-slate-500">
+                              {a.source_module}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-slate-700 dark:text-slate-200">{a.title}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               )}
             </div>

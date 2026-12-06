@@ -1,6 +1,7 @@
 """API routes module initialization."""
 
 from fastapi import APIRouter
+from app.api.routes import alerts
 from app.api.routes import analytics
 from app.api.routes import anomalies
 from app.api.routes import categories
@@ -16,6 +17,7 @@ from app.api.routes import m14_planner
 from app.api.routes import orders
 from app.api.routes import products
 from app.api.routes import purchase_orders
+from app.api.routes import reports
 from app.api.routes import returns
 from app.api.routes import sales
 from app.api.routes import seasonality
@@ -44,6 +46,8 @@ api_router.include_router(analytics.router)
 api_router.include_router(intelligence.router)
 api_router.include_router(anomalies.anomalies_router)
 api_router.include_router(anomalies.anomaly_settings_router)
+api_router.include_router(alerts.router)
+api_router.include_router(reports.router)
 api_router.include_router(lifecycle.intelligence_router)
 api_router.include_router(lifecycle.settings_router)
 api_router.include_router(seasonality.router)
