@@ -177,9 +177,9 @@ def _synthetic_provenance(
 def test_m07_compare_and_http_422_validation(monkeypatch: pytest.MonkeyPatch) -> None:
     repo = _build_synthetic_repo()
     monkeypatch.setattr(seasonality_service, "_repo", repo)
-    app.dependency_overrides[get_request_provenance] = _synthetic_provenance
+    app.dependency_overrides[get_db] = make_demo_user_db_override()
     try:
-        with TestClient(app) as client:
+        with LegacyAuthorizedTestClient(app) as client:
             # Invalid date range -> 422
             bad = client.get(
                 "/api/v1/intelligence/seasonality/day-of-week",

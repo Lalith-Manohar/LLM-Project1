@@ -15,7 +15,6 @@ from tests.test_stage_b1_6_sys02_audit_and_worker import _sqlite_audit_session_f
 
 def test_sys02_history_and_outbox_endpoints_auth_filtering_pagination_and_redaction():
     SessionLocal = _sqlite_audit_session_factory()
-    ensure_demo_users(SessionLocal)
     svc = AuditService()
     worker = OutboxWorker()
 
