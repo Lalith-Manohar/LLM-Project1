@@ -5,7 +5,7 @@
 
 | ID | Affected document | Historical / conflicting statement | Current evidence | Resolution |
 |---|---|---|---|---|
-| DOC-001 | PROJECT_OVERVIEW.md | Only a subset of modules are end-to-end; migrations stop at 0007 and 44 tables; several modules planned | Root README lists M01–M18 and SYS-01–SYS-04 as implemented; migration 0008_demo_users exists; README reports 45 tables | Overview refreshed against current source snapshot |
+| DOC-001 | PROJECT_OVERVIEW.md | Only a subset of modules are end-to-end; migrations stop at 0007 and 44 tables; several modules planned | Root README lists M01–M18 and SYS-01–SYS-04 as implemented; migration 0008_demo_users exists; README reports 45 tables | Original overview retained as a historical design document; current status is in IMPLEMENTATION_STATUS_RECONCILIATION.md |
 | DOC-002 | final/02_MODULE_IMPLEMENTATION_AND_INTEGRATION_GUIDE.md | M18 MySQL concurrency is skipped/unverified | M18 acceptance report records MySQL 8.0.46 / InnoDB and 7/7 passing | Dedicated acceptance evidence supersedes old M18 statement |
 | DOC-003 | final/06_TESTING_AND_VERIFICATION_REPORT.md | MySQL unavailable and M18 concurrency skipped in that historical run | Separate later M18 acceptance report verifies its concurrency test | Retain as historical run; do not use it as current M18 result |
 | DOC-004 | DEVELOPMENT_ROADMAP.md | 6 December snapshot says M12/M14/SYS-03/SYS-04 partial and M15 not developed | Current root README lists all modules and supporting capabilities implemented; route registry includes planner, anomaly, alerts and reports routers | Roadmap must distinguish implementation from verification |
