@@ -134,7 +134,6 @@ describe('NEXORA Contextual Cross-Module Navigation', () => {
 
     renderRoute('/dashboard/tab/seasonality-lifecycle?module=M07&entityType=product&entityId=123', 'store_manager')
     expect(screen.getByText('Product #123')).toBeInTheDocument()
-    expect(screen.getByText(/Placeholder module — contextual preview API is not yet implemented/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Load Context Details/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Load Context Details/i })).toBeInTheDocument()
   })
 })

@@ -120,8 +120,9 @@ describe('NEXORA Five-Group / Eleven-Tab Navigation Consolidation', () => {
     for (const p of placeholders) {
       const view = renderAt(`/dashboard/tab/${p.tab}?module=${p.id}`, 'store_manager')
       expect(
-        screen.getByText(`Module implementation will be provided by the ${p.id} development team.`)
-      ).toBeInTheDocument()
+        screen.queryByText(`Module implementation will be provided by the ${p.id} development team.`)
+      ).not.toBeInTheDocument()
+      expect(screen.getAllByRole('heading').length).toBeGreaterThan(0)
       view.unmount()
     }
 

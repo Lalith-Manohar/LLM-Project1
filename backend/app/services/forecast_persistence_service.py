@@ -273,7 +273,7 @@ class ForecastPersistenceService:
                     ForecastRequest(stock_code=stock_code, horizons=requested_horizons)
                 )
                 predictions = {int(h): round(max(0.0, float(v)), 2) for h, v in ml_resp.predictions.items()}
-                forecast_details = ml_resp.forecast_details
+                forecast_details = getattr(ml_resp, "horizon_details", None) or []
                 model_version = ml_resp.model_version
                 source = "ml_historical"
                 is_uci_baseline = True
