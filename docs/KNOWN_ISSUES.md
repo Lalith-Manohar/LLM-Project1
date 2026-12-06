@@ -6,43 +6,19 @@ This document maintains an active registry of known technical issues, architectu
 
 ## Active Issues
 
-### AUDIT-KI-01: M15 Anomaly Detection Not Implemented
-- **Issue ID:** `AUDIT-KI-01`
-- **Module:** `M15` — Anomaly Detection
-- **Description:** `AnomalyEvent` ORM model exists in `backend/app/models/monitoring.py`, but no `anomaly_service.py`, no `/api/v1/intelligence/anomalies` route, and no functional `M15Page.tsx` exist (`M15Page.tsx` renders `<ModulePlaceholder />`).
-- **Status:** Open — Not Developed
-
----
-
-### AUDIT-KI-02: SYS-03 Smart Alerts Backend Not Implemented
-- **Issue ID:** `AUDIT-KI-02`
-- **Module:** `SYS-03` — Smart Alerts
-- **Description:** `Alert` ORM model exists in `backend/app/models/monitoring.py` and a notification bell exists in the frontend header, but no `alert_service.py` or `/api/v1/alerts` API exists.
-- **Status:** Open — Partially Developed
-
----
-
-### AUDIT-KI-03: M12 & M14 Live MySQL Persistence Incomplete
+### AUDIT-KI-03: M14 Full-Catalog Synchronous Evaluation Latency
 - **Issue ID:** `AUDIT-KI-03`
-- **Module:** `M12` — Demand Forecasting, `M14` — Predictive Planner
-- **Description:** Core ML inference and isolated/stateless planner routes exist, but full database-backed B2B demand persistence (`M12`) and live MySQL portfolio persistence (`M14`) remain incomplete.
-- **Status:** Open — Partially Developed
+- **Module:** `M14` — Predictive Planner (M12/M14 MySQL persistence resolved)
+- **Description:** M12 (`M12-26`–`M12-31`) and M14 (`M14-01`–`M14-14`) MySQL persistence, `POST /api/v1/planner/refresh`, `ForecastResponse.horizon_details` handling, and M14→M11 simulator handoff are implemented and verified. However, `GET /api/v1/planner/recommendations` evaluates all `5,105` active M01 SKUs synchronously per request (`> 15s` on full catalog without a `search` filter; `0.25s` on `2` SKUs in `nexora_test_db`).
+- **Status:** Partially Resolved — Performance Limitation Open
 
 ---
 
-### AUDIT-KI-04: SYS-04 Unified Reporting Backend Not Implemented
-- **Issue ID:** `AUDIT-KI-04`
-- **Module:** `SYS-04` — Reports & Export
-- **Description:** Individual modules (e.g. M17, M18) provide local print/export views, but no unified `/api/v1/reports` backend service or cross-module export hub exists.
-- **Status:** Open — Partially Developed
-
----
-
-### AUDIT-KI-05: Full Audit Regression Failures Require Investigation
+### AUDIT-KI-05: Remaining Environment-Dependent & Destructive Backend Tests
 - **Issue ID:** `AUDIT-KI-05`
-- **Module:** Cross-Module QA (`906510a2`)
-- **Description:** Full-repo audit runs reported: Backend `pytest` `314 passed, 13 failed, 1 skipped, 50 errors` (50 errors occurred when running from repo root due to relative `ml\models` path lookup and MySQL `nexora_test_db` not targeted); Frontend `vitest` `15/18` files passed (`63/66` tests passed, including outdated `navigation-consolidation.test.tsx` M16/M17 placeholder assertions); TypeScript `tsc --noEmit` passed. Live MySQL and browser E2E remain pending.
-- **Status:** Open — Verification Pending
+- **Module:** Cross-Module QA
+- **Description:** Frontend Vitest (`23/23` files, `86/86` tests), `tsc --noEmit`, and `vite build` pass, and `test_historical_forecast.py` + `test_stage2f_uci_sku_mapping.py` pass (`15 passed, 1 skipped`). Running `pytest` from `backend/` yields `381 passed`, with remaining failures/errors limited to `4` intentionally blocked destructive MySQL tests (`NEXORA_ALLOW_DESTRUCTIVE_MYSQL_TESTS=1`) and `8` environment-dependent tests (`models_task12/` absence, sandbox `localhost:3306` / `/ready` degraded).
+- **Status:** Partially Resolved — Environment / Destructive-Guard Items Open
 
 ---
 
