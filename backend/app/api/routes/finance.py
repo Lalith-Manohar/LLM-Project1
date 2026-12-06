@@ -6,7 +6,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.routes.categories import _normalize_workspace_header, get_audit_service
+from app.api.routes.categories import get_audit_service
+from app.core.provenance import RequestProvenance, get_request_provenance
 from app.db.session import get_db
 from app.schemas.finance import (
     CreditNoteCreateInput,
@@ -58,16 +59,15 @@ def create_invoice(
     payload: InvoiceCreateInput,
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> InvoiceResponse:
     try:
         return m17_finance_service.create_invoice(
             db,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_finance_error(exc)
@@ -83,12 +83,12 @@ def list_invoices(
     date_from: Optional[date] = Query(default=None),
     date_to: Optional[date] = Query(default=None),
     db: Session = Depends(get_db),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> PaginatedInvoiceResponse:
     try:
         items, total, cur_page, cur_size, total_pages = m17_finance_service.list_invoices(
             db,
-            workspace=_normalize_workspace_header(x_nexora_workspace),
+            workspace=provenance.selected_workspace,
             page=page,
             page_size=page_size,
             customer_id=customer_id,
@@ -108,11 +108,11 @@ def list_invoices(
 def get_invoice(
     invoice_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> InvoiceResponse:
     try:
         return m17_finance_service.get_invoice(
-            db, invoice_id, workspace=_normalize_workspace_header(x_nexora_workspace)
+            db, invoice_id, workspace=provenance.selected_workspace
         )
     except Exception as exc:
         raise _handle_finance_error(exc)
@@ -134,8 +134,7 @@ def record_payment(
     invoice_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> PaymentResponse:
     try:
         return m17_finance_service.record_payment(
@@ -143,8 +142,8 @@ def record_payment(
             invoice_id,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_finance_error(exc)
@@ -155,16 +154,15 @@ def create_credit_note(
     payload: CreditNoteCreateInput,
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> CreditNoteResponse:
     try:
         return m17_finance_service.create_credit_note(
             db,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_finance_error(exc)
@@ -176,12 +174,12 @@ def list_credit_notes(
     page_size: int = Query(25, ge=1, le=100),
     invoice_id: Optional[int] = Query(default=None, ge=1),
     db: Session = Depends(get_db),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> PaginatedCreditNoteResponse:
     try:
         items, total, cur_page, cur_size, total_pages = m17_finance_service.list_credit_notes(
             db,
-            workspace=_normalize_workspace_header(x_nexora_workspace),
+            workspace=provenance.selected_workspace,
             page=page,
             page_size=page_size,
             invoice_id=invoice_id,
@@ -206,16 +204,15 @@ def create_refund(
     payload: RefundCreateInput,
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> RefundResponse:
     try:
         return m17_finance_service.create_refund(
             db,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_finance_error(exc)
@@ -227,12 +224,12 @@ def list_refunds(
     page_size: int = Query(25, ge=1, le=100),
     invoice_id: Optional[int] = Query(default=None, ge=1),
     db: Session = Depends(get_db),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> PaginatedRefundResponse:
     try:
         items, total, cur_page, cur_size, total_pages = m17_finance_service.list_refunds(
             db,
-            workspace=_normalize_workspace_header(x_nexora_workspace),
+            workspace=provenance.selected_workspace,
             page=page,
             page_size=page_size,
             invoice_id=invoice_id,
@@ -257,12 +254,12 @@ def get_reconciliation(
     date_from: Optional[date] = Query(default=None),
     date_to: Optional[date] = Query(default=None),
     db: Session = Depends(get_db),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> FinanceReconciliationResponse:
     try:
         return m17_finance_service.get_reconciliation(
             db,
-            workspace=_normalize_workspace_header(x_nexora_workspace),
+            workspace=provenance.selected_workspace,
             date_from=date_from,
             date_to=date_to,
         )
@@ -273,11 +270,11 @@ def get_reconciliation(
 @finance_settings_router.get("/finance", response_model=FinanceSettingsResponse)
 def get_finance_settings(
     db: Session = Depends(get_db),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> FinanceSettingsResponse:
     try:
         return m17_finance_service.get_finance_settings(
-            db, workspace=_normalize_workspace_header(x_nexora_workspace)
+            db, workspace=provenance.selected_workspace
         )
     except Exception as exc:
         raise _handle_finance_error(exc)
@@ -288,16 +285,15 @@ def update_finance_settings(
     payload: FinanceSettingsUpdate,
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> FinanceSettingsResponse:
     try:
         return m17_finance_service.update_finance_settings(
             db,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_finance_error(exc)

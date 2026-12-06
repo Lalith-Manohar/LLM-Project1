@@ -21,6 +21,7 @@ from app.main import app
 from app.models.audit import AuditLog
 from app.models.category import Category
 from app.models.demand import DailyDemandObservation
+from app.models.demo_user import DemoUser
 from app.models.forecasting import Forecast, ModelRun
 from app.models.inventory import Inventory
 from app.models.monitoring import Alert, AnomalyEvent
@@ -43,6 +44,7 @@ TEST_TABLES = [
     AuditLog.__table__,
     AnomalyEvent.__table__,
     Alert.__table__,
+    DemoUser.__table__,
 ]
 
 
@@ -92,6 +94,36 @@ class TestM12AndM14Isolated(unittest.TestCase):
 
         # Seed M01 products, M09 inventory, M02 suppliers/mappings, and M11 POs
         with cls.TestingSessionLocal() as db:
+            db.add_all([
+                DemoUser(
+                    user_key="demo_store_manager",
+                    display_name="Store Manager (Admin)",
+                    access_level="store_manager",
+                    assigned_workspace="store_manager",
+                    is_active=True,
+                ),
+                DemoUser(
+                    user_key="demo_inventory_staff",
+                    display_name="Inventory Staff",
+                    access_level="inventory_staff",
+                    assigned_workspace="inventory_staff",
+                    is_active=True,
+                ),
+                DemoUser(
+                    user_key="demo_purchase_manager",
+                    display_name="Purchase Manager",
+                    access_level="purchase_manager",
+                    assigned_workspace="purchase_manager",
+                    is_active=True,
+                ),
+                DemoUser(
+                    user_key="demo_finance_staff",
+                    display_name="Finance Staff",
+                    access_level="finance_staff",
+                    assigned_workspace="finance_staff",
+                    is_active=True,
+                ),
+            ])
             sup_fast = Supplier(id=1, supplier_name="FastVendor", lead_time_days=10, is_active=True)
             sup_no_lt = Supplier(id=2, supplier_name="NoLeadTimeVendor", lead_time_days=None, is_active=True)
             db.add_all([sup_fast, sup_no_lt])
@@ -198,7 +230,10 @@ class TestM12AndM14Isolated(unittest.TestCase):
     def test_m12_sku_lookup_and_persistence(self):
         resp = self.client.get(
             "/api/v1/forecast/sku/SKU-CRIT?persist=true",
-            headers={"X-NEXORA-Workspace": "finance_staff"},
+            headers={
+                "X-NEXORA-Workspace": "finance_staff",
+                "X-NEXORA-Demo-User": "demo_finance_staff",
+            },
         )
         self.assertEqual(resp.status_code, 200)
         body = resp.json()
@@ -211,14 +246,20 @@ class TestM12AndM14Isolated(unittest.TestCase):
     def test_m14_workspace_visibility_blocks_finance_staff(self):
         resp = self.client.get(
             "/api/v1/planner/recommendations",
-            headers={"X-NEXORA-Workspace": "finance_staff"},
+            headers={
+                "X-NEXORA-Workspace": "finance_staff",
+                "X-NEXORA-Demo-User": "demo_finance_staff",
+            },
         )
         self.assertEqual(resp.status_code, 403)
 
     def test_m14_recommendations_and_lead_time_integrity(self):
         resp = self.client.get(
             "/api/v1/planner/recommendations?horizon_days=30",
-            headers={"X-NEXORA-Workspace": "purchase_manager"},
+            headers={
+                "X-NEXORA-Workspace": "purchase_manager",
+                "X-NEXORA-Demo-User": "demo_purchase_manager",
+            },
         )
         self.assertEqual(resp.status_code, 200)
         body = resp.json()
@@ -321,7 +362,10 @@ class TestM12AndM14Isolated(unittest.TestCase):
         forbidden = self.client.post(
             "/api/v1/planner/refresh",
             json={"horizon_days": 30},
-            headers={"X-NEXORA-Workspace": "finance_staff"},
+            headers={
+                "X-NEXORA-Workspace": "finance_staff",
+                "X-NEXORA-Demo-User": "demo_finance_staff",
+            },
         )
         self.assertEqual(forbidden.status_code, 403)
 
@@ -329,7 +373,10 @@ class TestM12AndM14Isolated(unittest.TestCase):
         r1 = self.client.post(
             "/api/v1/planner/refresh",
             json={"horizon_days": 30},
-            headers={"X-NEXORA-Workspace": "purchase_manager"},
+            headers={
+                "X-NEXORA-Workspace": "purchase_manager",
+                "X-NEXORA-Demo-User": "demo_purchase_manager",
+            },
         )
         self.assertEqual(r1.status_code, 200)
         b1 = r1.json()
@@ -347,7 +394,10 @@ class TestM12AndM14Isolated(unittest.TestCase):
         r2 = self.client.post(
             "/api/v1/planner/refresh",
             json={"horizon_days": 30},
-            headers={"X-NEXORA-Workspace": "inventory_staff"},
+            headers={
+                "X-NEXORA-Workspace": "inventory_staff",
+                "X-NEXORA-Demo-User": "demo_inventory_staff",
+            },
         )
         self.assertEqual(r2.status_code, 200)
         b2 = r2.json()
@@ -357,7 +407,10 @@ class TestM12AndM14Isolated(unittest.TestCase):
         # 4. Workspace isolation on SYS-03 alerts
         pm_alerts = self.client.get(
             "/api/v1/alerts?source_module=predictive_planner",
-            headers={"X-NEXORA-Workspace": "purchase_manager"},
+            headers={
+                "X-NEXORA-Workspace": "purchase_manager",
+                "X-NEXORA-Demo-User": "demo_purchase_manager",
+            },
         )
         self.assertEqual(pm_alerts.status_code, 200)
         self.assertEqual(pm_alerts.json()["total"], 2)
@@ -367,7 +420,10 @@ class TestM12AndM14Isolated(unittest.TestCase):
 
         fin_alerts = self.client.get(
             "/api/v1/alerts?source_module=predictive_planner",
-            headers={"X-NEXORA-Workspace": "finance_staff"},
+            headers={
+                "X-NEXORA-Workspace": "finance_staff",
+                "X-NEXORA-Demo-User": "demo_finance_staff",
+            },
         )
         self.assertEqual(fin_alerts.status_code, 200)
         self.assertEqual(fin_alerts.json()["total"], 0)
@@ -384,7 +440,10 @@ class TestM12AndM14Isolated(unittest.TestCase):
             r3 = self.client.post(
                 "/api/v1/planner/refresh",
                 json={"horizon_days": 30},
-                headers={"X-NEXORA-Workspace": "store_manager"},
+                headers={
+                "X-NEXORA-Workspace": "store_manager",
+                "X-NEXORA-Demo-User": "demo_store_manager",
+            },
             )
         self.assertEqual(r3.status_code, 200)
         b3 = r3.json()
@@ -398,7 +457,10 @@ class TestM12AndM14Isolated(unittest.TestCase):
         # Page 1 (size 2) and Page 2 (size 2) must cover all 3 SKUs in stable urgency order
         p1 = self.client.get(
             "/api/v1/planner/recommendations?horizon_days=30&page=1&page_size=2",
-            headers={"X-NEXORA-Workspace": "store_manager"},
+            headers={
+                "X-NEXORA-Workspace": "store_manager",
+                "X-NEXORA-Demo-User": "demo_store_manager",
+            },
         )
         self.assertEqual(p1.status_code, 200)
         b1 = p1.json()
@@ -408,7 +470,10 @@ class TestM12AndM14Isolated(unittest.TestCase):
 
         p2 = self.client.get(
             "/api/v1/planner/recommendations?horizon_days=30&page=2&page_size=2",
-            headers={"X-NEXORA-Workspace": "store_manager"},
+            headers={
+                "X-NEXORA-Workspace": "store_manager",
+                "X-NEXORA-Demo-User": "demo_store_manager",
+            },
         )
         self.assertEqual(p2.status_code, 200)
         b2 = p2.json()
@@ -421,7 +486,10 @@ class TestM12AndM14Isolated(unittest.TestCase):
         # Filtered by risk_status=UNAVAILABLE and search
         unavail_resp = self.client.get(
             "/api/v1/planner/recommendations?horizon_days=30&risk_status=UNAVAILABLE&search=UNAVAIL",
-            headers={"X-NEXORA-Workspace": "store_manager"},
+            headers={
+                "X-NEXORA-Workspace": "store_manager",
+                "X-NEXORA-Demo-User": "demo_store_manager",
+            },
         )
         self.assertEqual(unavail_resp.status_code, 200)
         self.assertEqual([i["stock_code"] for i in unavail_resp.json()["items"]], ["SKU-UNAVAIL"])
@@ -429,7 +497,10 @@ class TestM12AndM14Isolated(unittest.TestCase):
         # Empty results
         empty_resp = self.client.get(
             "/api/v1/planner/recommendations?horizon_days=30&search=NON_EXISTENT_SKU_XYZ",
-            headers={"X-NEXORA-Workspace": "store_manager"},
+            headers={
+                "X-NEXORA-Workspace": "store_manager",
+                "X-NEXORA-Demo-User": "demo_store_manager",
+            },
         )
         self.assertEqual(empty_resp.status_code, 200)
         self.assertEqual(empty_resp.json()["total"], 0)
@@ -444,7 +515,10 @@ class TestM12AndM14Isolated(unittest.TestCase):
         ) as eval_spy:
             p2_only = self.client.get(
                 "/api/v1/planner/recommendations?horizon_days=30&page=2&page_size=2",
-                headers={"X-NEXORA-Workspace": "store_manager"},
+                headers={
+                "X-NEXORA-Workspace": "store_manager",
+                "X-NEXORA-Demo-User": "demo_store_manager",
+            },
             )
             self.assertEqual(p2_only.status_code, 200)
             evaluated_codes = [call.kwargs["product"].stock_code for call in eval_spy.call_args_list]

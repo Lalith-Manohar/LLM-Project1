@@ -12,7 +12,11 @@ import uuid
 from dataclasses import dataclass
 from typing import Literal, Optional
 
-from fastapi import Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db.session import get_db
 
 WorkspaceCode = Literal[
     "store_manager",
@@ -51,6 +55,7 @@ class RequestProvenance:
     action_source: ActionSource
     operator_ref: Optional[str]
     correlation_id: str
+    demo_user_key: Optional[str] = None
 
     @property
     def workspace_label(self) -> Optional[str]:
@@ -98,17 +103,63 @@ def normalize_operator_ref(raw_operator_ref: Optional[str]) -> Optional[str]:
     return cleaned[:64]
 
 
+def validate_demo_user_workspace(
+    db: Session,
+    demo_user_key: str,
+    requested_workspace: Optional[WorkspaceCode],
+) -> WorkspaceCode:
+    """Validate X-NEXORA-Demo-User against persisted demo_users (Phase B demo authz)."""
+    from app.models.demo_user import DemoUser
+
+    cleaned_key = demo_user_key.strip().lower()
+    was_in_tx = db.in_transaction()
+    try:
+        user = db.execute(
+            select(DemoUser).where(DemoUser.user_key == cleaned_key)
+        ).scalar_one_or_none()
+        if user is None or not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Selected demo user is inactive or does not exist.",
+            )
+        assigned_ws = user.assigned_workspace  # type: ignore[assignment]
+        display_name = user.display_name
+    finally:
+        # Close any implicit autobegin read transaction so routes using `with db.begin():` succeed.
+        if not was_in_tx and db.in_transaction():
+            db.rollback()
+    if requested_workspace is not None and assigned_ws != requested_workspace:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"Demo user '{display_name}' is assigned to '{assigned_ws}' "
+                f"and cannot access workspace '{requested_workspace}'."
+            ),
+        )
+    return assigned_ws  # type: ignore[return-value]
+
+
 def get_request_provenance(
     x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
     x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
     x_nexora_operator_ref: Optional[str] = Header(default=None, alias="X-NEXORA-Operator-Ref"),
+    x_nexora_demo_user: Optional[str] = Header(default=None, alias="X-NEXORA-Demo-User"),
+    db: Session = Depends(get_db),
 ) -> RequestProvenance:
-    """FastAPI dependency extracting non-authenticated NEXORA request provenance."""
+    """FastAPI dependency extracting NEXORA request provenance with mandatory demo-user validation."""
     workspace = normalize_workspace_header(x_nexora_workspace)
+    demo_key = x_nexora_demo_user.strip().lower() if x_nexora_demo_user and x_nexora_demo_user.strip() else None
+    if demo_key is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Missing X-NEXORA-Demo-User header. Select an active demo user.",
+        )
+    workspace = validate_demo_user_workspace(db, demo_key, workspace)
     action_source: ActionSource = "UI" if workspace is not None else "API"
     return RequestProvenance(
         selected_workspace=workspace,
         action_source=action_source,
-        operator_ref=normalize_operator_ref(x_nexora_operator_ref),
+        operator_ref=normalize_operator_ref(x_nexora_operator_ref) or demo_key,
         correlation_id=normalize_correlation_id(x_correlation_id),
+        demo_user_key=demo_key,
     )

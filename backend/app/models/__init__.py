@@ -5,6 +5,7 @@ from app.models.audit import AuditLog, AuditOutbox
 from app.models.category import Category
 from app.models.customer import Customer
 from app.models.demand import DailyDemandObservation, DemandQuarantine
+from app.models.demo_user import DemoUser
 from app.models.finance import CreditNote, Invoice, InvoiceItem, Payment, Refund
 from app.models.forecasting import Forecast, ModelRun
 from app.models.idempotency_record import IdempotencyRecord
@@ -41,6 +42,7 @@ __all__ = [
     "DailyDemandObservation",
     "DemandAdjustment",
     "DemandQuarantine",
+    "DemoUser",
     "Forecast",
     "IdempotencyRecord",
     "Inventory",

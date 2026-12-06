@@ -7,6 +7,7 @@ from app.api.routes import anomalies
 from app.api.routes import audit
 from app.api.routes import categories
 from app.api.routes import customers
+from app.api.routes import demo_users
 from app.api.routes import finance
 from app.api.routes import forecast
 from app.api.routes import experimental_forecast
@@ -37,6 +38,7 @@ api_router.include_router(experimental_forecast.router)
 api_router.include_router(inventory.router)
 api_router.include_router(categories.router)
 api_router.include_router(customers.router)
+api_router.include_router(demo_users.router)
 api_router.include_router(products.router)
 api_router.include_router(suppliers.router)
 api_router.include_router(sales.router)

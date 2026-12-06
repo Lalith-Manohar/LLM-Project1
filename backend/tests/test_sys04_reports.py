@@ -16,6 +16,7 @@ from app.db.session import get_db
 from app.main import app
 from app.models.audit import AuditLog
 from app.models.customer import Customer
+from app.models.demo_user import DemoUser
 from app.models.finance import Invoice
 from app.models.inventory import Inventory
 from app.models.order import Order
@@ -90,6 +91,7 @@ def sys04_session_factory(m15_session_factory: sessionmaker) -> sessionmaker:  #
             )
         )
         db.commit()
+    DemoUser.__table__.create(bind=m15_session_factory.kw["bind"], checkfirst=True)
     return m15_session_factory
 
 
@@ -111,6 +113,38 @@ def client(sys04_session_factory: sessionmaker) -> Generator[TestClient, None, N
 
 
 def _seed_report_data(db: Session) -> None:
+    db.add_all(
+        [
+            DemoUser(
+                user_key="demo_store_manager",
+                display_name="Store Manager (Admin)",
+                access_level="store_manager",
+                assigned_workspace="store_manager",
+                is_active=True,
+            ),
+            DemoUser(
+                user_key="demo_inventory_staff",
+                display_name="Inventory Staff",
+                access_level="inventory_staff",
+                assigned_workspace="inventory_staff",
+                is_active=True,
+            ),
+            DemoUser(
+                user_key="demo_purchase_manager",
+                display_name="Purchase Manager",
+                access_level="purchase_manager",
+                assigned_workspace="purchase_manager",
+                is_active=True,
+            ),
+            DemoUser(
+                user_key="demo_finance_staff",
+                display_name="Finance Staff",
+                access_level="finance_staff",
+                assigned_workspace="finance_staff",
+                is_active=True,
+            ),
+        ]
+    )
     cust = Customer(
         customer_name="Acme Corp",
         billing_address="10 MG Road",
@@ -234,15 +268,23 @@ def test_workspace_permissions_validation_and_empty_forecasts(
     # 403 for unauthorized report_type
     r403 = client.get(
         "/api/v1/reports?report_type=audit",
-        headers={"X-NEXORA-Workspace": "Finance Staff"},
+        headers={
+            "X-NEXORA-Workspace": "Finance Staff",
+            "X-NEXORA-Demo-User": "demo_finance_staff",
+        },
     )
     assert r403.status_code == 403
 
     # 422 for invalid report_type and invalid date range
-    assert client.get("/api/v1/reports?report_type=unknown").status_code == 422
+    sm_headers = {
+        "X-NEXORA-Workspace": "Store Manager (Admin)",
+        "X-NEXORA-Demo-User": "demo_store_manager",
+    }
+    assert client.get("/api/v1/reports?report_type=unknown", headers=sm_headers).status_code == 422
     assert (
         client.get(
-            "/api/v1/reports?report_type=sales&start_date=2026-05-10&end_date=2026-05-01"
+            "/api/v1/reports?report_type=sales&start_date=2026-05-10&end_date=2026-05-01",
+            headers=sm_headers,
         ).status_code
         == 422
     )
@@ -250,7 +292,10 @@ def test_workspace_permissions_validation_and_empty_forecasts(
     # Empty forecast report works cleanly
     fc = client.get(
         "/api/v1/reports?report_type=forecasts",
-        headers={"X-NEXORA-Workspace": "Purchase Manager"},
+        headers={
+            "X-NEXORA-Workspace": "Purchase Manager",
+            "X-NEXORA-Demo-User": "demo_purchase_manager",
+        },
     )
     assert fc.status_code == 200
     assert fc.json()["total"] == 0
@@ -266,7 +311,10 @@ def test_report_previews_across_domains(
     for rtype in ("sales", "inventory", "procurement", "returns", "finance", "shipping"):
         res = client.get(
             f"/api/v1/reports?report_type={rtype}&limit=10&offset=0",
-            headers={"X-NEXORA-Workspace": "Store Manager (Admin)"},
+            headers={
+                "X-NEXORA-Workspace": "Store Manager (Admin)",
+                "X-NEXORA-Demo-User": "demo_store_manager",
+            },
         )
         assert res.status_code == 200
         body = res.json()
@@ -276,7 +324,10 @@ def test_report_previews_across_domains(
 
     inv_item = client.get(
         "/api/v1/reports?report_type=inventory",
-        headers={"X-NEXORA-Workspace": "Inventory Staff"},
+        headers={
+            "X-NEXORA-Workspace": "Inventory Staff",
+            "X-NEXORA-Demo-User": "demo_inventory_staff",
+        },
     ).json()["items"][0]
     assert Decimal(inv_item["available_quantity"]) == Decimal("20.0000")
 
@@ -293,7 +344,10 @@ def test_csv_formula_neutralization_json_export_row_limits_redaction_and_audit(
     # Row limit overflow -> 422
     r422 = client.get(
         "/api/v1/reports/export?report_type=inventory&format=csv&max_rows=5001",
-        headers={"X-NEXORA-Workspace": "Store Manager (Admin)"},
+        headers={
+            "X-NEXORA-Workspace": "Store Manager (Admin)",
+            "X-NEXORA-Demo-User": "demo_store_manager",
+        },
     )
     assert r422.status_code == 422
 
@@ -302,6 +356,7 @@ def test_csv_formula_neutralization_json_export_row_limits_redaction_and_audit(
         "/api/v1/reports/export?report_type=inventory&format=csv",
         headers={
             "X-NEXORA-Workspace": "Inventory Staff",
+            "X-NEXORA-Demo-User": "demo_inventory_staff",
             "X-Operator-Ref": "inv-1",
             "X-Correlation-ID": "corr-exp-csv",
         },
@@ -315,6 +370,7 @@ def test_csv_formula_neutralization_json_export_row_limits_redaction_and_audit(
         "/api/v1/reports/export?report_type=audit&format=json",
         headers={
             "X-NEXORA-Workspace": "Store Manager (Admin)",
+            "X-NEXORA-Demo-User": "demo_store_manager",
             "X-Correlation-ID": "corr-exp-json",
         },
     )

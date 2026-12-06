@@ -6,7 +6,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.routes.categories import _normalize_workspace_header, get_audit_service
+from app.api.routes.categories import get_audit_service
+from app.core.provenance import RequestProvenance, get_request_provenance
 from app.db.session import get_db
 from app.schemas.returns import (
     PaginatedReturnResponse,
@@ -53,16 +54,15 @@ def create_return(
     payload: ReturnCreateInput,
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> ReturnResponse:
     try:
         return m16_return_service.create_return(
             db,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_return_error(exc)
@@ -82,12 +82,12 @@ def list_returns(
     date_from: Optional[date] = Query(default=None),
     date_to: Optional[date] = Query(default=None),
     db: Session = Depends(get_db),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> PaginatedReturnResponse:
     try:
         items, total, cur_page, cur_size, total_pages = m16_return_service.list_returns(
             db,
-            workspace=_normalize_workspace_header(x_nexora_workspace),
+            workspace=provenance.selected_workspace,
             page=page,
             page_size=page_size,
             order_id=order_id,
@@ -111,13 +111,13 @@ def list_returns(
 def get_return(
     return_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> ReturnResponse:
     try:
         return m16_return_service.get_return(
             db,
             return_id,
-            workspace=_normalize_workspace_header(x_nexora_workspace),
+            workspace=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_return_error(exc)
@@ -130,12 +130,12 @@ def get_return(
 )
 def get_return_summary(
     db: Session = Depends(get_db),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> ReturnIntelligenceSummaryResponse:
     try:
         return m16_return_service.get_summary(
             db,
-            workspace=_normalize_workspace_header(x_nexora_workspace),
+            workspace=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_return_error(exc)

@@ -6,7 +6,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.routes.categories import _normalize_workspace_header, get_audit_service
+from app.api.routes.categories import get_audit_service
+from app.core.provenance import RequestProvenance, get_request_provenance
 from app.db.session import get_db
 from app.schemas.alert import (
     AlertResponse,
@@ -53,13 +54,13 @@ def list_alerts(
     product_id: Optional[int] = Query(default=None, ge=1),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ) -> PaginatedAlertResponse:
     try:
         return alert_service.list_alerts(
             db=db,
-            workspace=_normalize_workspace_header(x_nexora_workspace),
+            workspace=provenance.selected_workspace,
             alert_status=alert_status,
             severity=severity,
             source_module=source_module,
@@ -78,9 +79,7 @@ def list_alerts(
 )
 def acknowledge_alert(
     alert_id: int = Path(..., ge=1),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_operator_ref: Optional[str] = Header(default=None, alias="X-Operator-Ref"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
 ) -> AlertResponse:
@@ -89,9 +88,9 @@ def acknowledge_alert(
             db=db,
             alert_id=alert_id,
             audit_service=audit_service,
-            workspace=_normalize_workspace_header(x_nexora_workspace),
-            operator_ref=x_operator_ref,
-            correlation_id=x_correlation_id,
+            workspace=provenance.selected_workspace,
+            operator_ref=provenance.operator_ref,
+            correlation_id=provenance.correlation_id,
         )
     except Exception as exc:
         raise _handle_alert_error(exc) from exc
@@ -104,9 +103,7 @@ def acknowledge_alert(
 )
 def resolve_alert(
     alert_id: int = Path(..., ge=1),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_operator_ref: Optional[str] = Header(default=None, alias="X-Operator-Ref"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
 ) -> AlertResponse:
@@ -115,9 +112,9 @@ def resolve_alert(
             db=db,
             alert_id=alert_id,
             audit_service=audit_service,
-            workspace=_normalize_workspace_header(x_nexora_workspace),
-            operator_ref=x_operator_ref,
-            correlation_id=x_correlation_id,
+            workspace=provenance.selected_workspace,
+            operator_ref=provenance.operator_ref,
+            correlation_id=provenance.correlation_id,
         )
     except Exception as exc:
         raise _handle_alert_error(exc) from exc

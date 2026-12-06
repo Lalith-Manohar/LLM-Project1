@@ -29,12 +29,21 @@ function buildUrl(path: string): string {
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { body, headers, ...rest } = options
   const hasJsonBody = body !== undefined && !(body instanceof FormData)
+  let storedDemoUser: string | null = null
+  if (typeof window !== 'undefined') {
+    try {
+      storedDemoUser = window.localStorage.getItem('nexora.demo_user')
+    } catch {
+      storedDemoUser = null
+    }
+  }
 
   const response = await fetch(buildUrl(path), {
     ...rest,
     headers: {
       Accept: 'application/json',
       ...(hasJsonBody ? { 'Content-Type': 'application/json' } : {}),
+      ...(storedDemoUser ? { 'X-NEXORA-Demo-User': storedDemoUser } : {}),
       ...headers,
     },
     body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),

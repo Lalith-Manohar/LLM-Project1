@@ -11,7 +11,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.routes.categories import _normalize_workspace_header, get_audit_service
+from app.api.routes.categories import get_audit_service
+from app.core.provenance import RequestProvenance, get_request_provenance
 from app.db.session import get_db
 from app.schemas.inventory import (
     InventoryAdjustmentCreate,
@@ -62,12 +63,10 @@ def list_inventory(
     low_stock_only: Optional[bool] = Query(default=None),
     sort_by: str = Query(default="stock_code"),
     sort_dir: str = Query(default="asc"),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ) -> PaginatedInventoryResponse:
     """List M09 inventory rows with Physical, Reserved, Available, Incoming, and Projected stock."""
-    if x_nexora_workspace is not None:
-        _normalize_workspace_header(x_nexora_workspace)
     try:
         items, total, cur_page, cur_size, total_pages = m09_inventory_control_service.list_inventory(
             db,
@@ -114,12 +113,10 @@ def list_movements(
     date_to: Optional[datetime] = Query(default=None),
     sort_by: str = Query(default="created_at"),
     sort_dir: str = Query(default="desc"),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ) -> PaginatedMovementResponse:
     """Read-only paginated M10 physical stock movement ledger."""
-    if x_nexora_workspace is not None:
-        _normalize_workspace_header(x_nexora_workspace)
     try:
         items, total, cur_page, cur_size, total_pages = m10_movement_service.list_movements(
             db,
@@ -164,12 +161,10 @@ def list_product_movements(
     date_to: Optional[datetime] = Query(default=None),
     sort_by: str = Query(default="created_at"),
     sort_dir: str = Query(default="desc"),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ) -> PaginatedMovementResponse:
     """Read-only paginated M10 movement history for a specific product."""
-    if x_nexora_workspace is not None:
-        _normalize_workspace_header(x_nexora_workspace)
     try:
         items, total, cur_page, cur_size, total_pages = m10_movement_service.list_product_movements(
             db,
@@ -206,12 +201,10 @@ def list_product_movements(
 )
 def get_inventory_item(
     product_id: int = Path(..., ge=1),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ) -> InventoryStockItemResponse:
     """Retrieve a single product's M09 inventory record and all five stock metrics."""
-    if x_nexora_workspace is not None:
-        _normalize_workspace_header(x_nexora_workspace)
     try:
         return m09_inventory_control_service.get_inventory_by_product_id(db, product_id)
     except InventoryNotFoundError as exc:
@@ -228,8 +221,7 @@ def create_inventory_adjustment(
     payload: InventoryAdjustmentCreate,
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> InventoryAdjustmentResponse:
     """Atomically update physical stock, record M10 movement, and write Tier 1 audit."""
     try:
@@ -237,8 +229,8 @@ def create_inventory_adjustment(
             db,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except InventoryNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
@@ -258,8 +250,7 @@ def update_inventory_settings(
     product_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> InventoryStockItemResponse:
     """Update per-SKU minimum_stock and/or safety_factor under Tier 1 fail-closed audit."""
     try:
@@ -268,8 +259,8 @@ def update_inventory_settings(
             product_id,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except InventoryNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))

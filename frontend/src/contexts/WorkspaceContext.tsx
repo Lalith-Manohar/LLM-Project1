@@ -2,6 +2,14 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 import type { WorkspaceId } from '@/types/workspace'
 
 export const WORKSPACE_STORAGE_KEY = 'nexora.workspace'
+export const DEMO_USER_STORAGE_KEY = 'nexora.demo_user'
+
+const DEFAULT_DEMO_USER_BY_WORKSPACE: Record<WorkspaceId, string> = {
+  store_manager: 'demo_store_manager',
+  inventory_staff: 'demo_inventory_staff',
+  purchase_manager: 'demo_purchase_manager',
+  finance_staff: 'demo_finance_staff',
+}
 
 const VALID_WORKSPACES: WorkspaceId[] = [
   'store_manager',
@@ -23,11 +31,22 @@ function readStoredWorkspace(): WorkspaceId | null {
   return null
 }
 
+function readStoredDemoUser(): string | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(DEMO_USER_STORAGE_KEY)
+    return raw && raw.trim() ? raw.trim() : null
+  } catch {
+    return null
+  }
+}
+
 interface WorkspaceContextValue {
-  /** UI-only operational context. Never treated as authentication, user identity, or RBAC. */
+  /** Demonstration workspace & user context. Not real authentication or security RBAC. */
   activeWorkspace: WorkspaceId
+  activeDemoUserKey: string | null
   hasSavedWorkspace: boolean
-  setWorkspace: (workspace: WorkspaceId) => void
+  setWorkspace: (workspace: WorkspaceId, demoUserKey?: string) => void
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | undefined>(undefined)
@@ -44,19 +63,27 @@ export function WorkspaceProvider({ children, initialWorkspace }: WorkspaceProvi
   const [activeWorkspace, setActiveWorkspace] = useState<WorkspaceId>(
     () => initialWorkspace ?? readStoredWorkspace() ?? 'store_manager'
   )
+  const [activeDemoUserKey, setActiveDemoUserKey] = useState<string | null>(
+    () => readStoredDemoUser()
+  )
 
-  const setWorkspace = (workspace: WorkspaceId) => {
+  const setWorkspace = (workspace: WorkspaceId, demoUserKey?: string) => {
+    const resolvedDemoKey = demoUserKey ?? DEFAULT_DEMO_USER_BY_WORKSPACE[workspace]
     setActiveWorkspace(workspace)
+    setActiveDemoUserKey(resolvedDemoKey)
     setHasSavedWorkspace(true)
     try {
       window.localStorage.setItem(WORKSPACE_STORAGE_KEY, workspace)
+      window.localStorage.setItem(DEMO_USER_STORAGE_KEY, resolvedDemoKey)
     } catch {
       // Ignore storage errors in restricted environments.
     }
   }
 
   return (
-    <WorkspaceContext.Provider value={{ activeWorkspace, hasSavedWorkspace, setWorkspace }}>
+    <WorkspaceContext.Provider
+      value={{ activeWorkspace, activeDemoUserKey, hasSavedWorkspace, setWorkspace }}
+    >
       {children}
     </WorkspaceContext.Provider>
   )

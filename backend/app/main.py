@@ -3,17 +3,44 @@ FastAPI Application Entry Point
 """
 
 from contextlib import asynccontextmanager
+import logging
+import threading
 from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError as SQLAlchemyOperationalError
 from app.core.config import settings
 from app.api.routes import api_router
+from app.db.session import get_session_factory
 from app.schemas.forecast import ReadinessResponse, ComponentReadiness
+from app.services.audit_service import outbox_worker
 from app.services.prediction_service import prediction_service
 from app.services.historical_data_service import historical_data_service
 from app.services.experimental_prediction_service import experimental_prediction_service
 from app.services.setup_service import get_db_readiness
+
+logger = logging.getLogger(__name__)
+_outbox_thread_lock = threading.Lock()
+_outbox_thread: threading.Thread | None = None
+_outbox_stop_event: threading.Event | None = None
+
+
+def _run_outbox_worker_loop(stop_event: threading.Event) -> None:
+    """Background loop delivering Tier 2 audit_outbox rows into audit_logs."""
+    while not stop_event.is_set():
+        claimed = 0
+        try:
+            session_factory = get_session_factory()
+            result = outbox_worker.process_batch(
+                session_factory,
+                batch_size=50,
+                stop_event=stop_event,
+            )
+            claimed = result.claimed
+        except Exception as exc:
+            logger.warning("SYS-02 outbox worker iteration failed: %s", exc)
+        if claimed == 0:
+            stop_event.wait(timeout=1.0)
 
 
 @asynccontextmanager
@@ -46,7 +73,27 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"[NEXORA Startup WARNING] Point-in-time price service initialization failed: {e}")
 
+    # 5. Start coordinated SYS-02 Tier 2 audit_outbox delivery worker
+    global _outbox_thread, _outbox_stop_event
+    with _outbox_thread_lock:
+        if _outbox_thread is None or not _outbox_thread.is_alive():
+            _outbox_stop_event = threading.Event()
+            _outbox_thread = threading.Thread(
+                target=_run_outbox_worker_loop,
+                args=(_outbox_stop_event,),
+                name="nexora-outbox-worker",
+                daemon=True,
+            )
+            _outbox_thread.start()
+
     yield
+    with _outbox_thread_lock:
+        if _outbox_stop_event is not None:
+            _outbox_stop_event.set()
+        if _outbox_thread is not None and _outbox_thread.is_alive():
+            _outbox_thread.join(timeout=3.0)
+        _outbox_thread = None
+        _outbox_stop_event = None
     print("[NEXORA Shutdown] Application shutting down cleanly.")
 
 

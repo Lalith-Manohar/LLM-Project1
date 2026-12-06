@@ -9,7 +9,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.api.routes.categories import _normalize_workspace_header, get_audit_service
+from app.api.routes.categories import get_audit_service
+from app.core.provenance import RequestProvenance, get_request_provenance
 from app.db.session import get_db
 from app.schemas.report import ExportFormatLiteral, ReportPreviewResponse, ReportTypeLiteral
 from app.services.contracts import AuditServiceProtocol
@@ -50,14 +51,14 @@ def preview_report(
     stock_code: Optional[str] = Query(default=None, min_length=1, max_length=50),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ) -> ReportPreviewResponse:
     try:
         return report_service.preview_report(
             db=db,
             report_type=report_type,
-            workspace=_normalize_workspace_header(x_nexora_workspace),
+            workspace=provenance.selected_workspace,
             start_date=start_date,
             end_date=end_date,
             source_origin=source_origin,
@@ -83,9 +84,7 @@ def export_report(
     source_origin: Optional[str] = Query(default=None),
     status_filter: Optional[str] = Query(default=None, alias="status"),
     stock_code: Optional[str] = Query(default=None, min_length=1, max_length=50),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_operator_ref: Optional[str] = Header(default=None, alias="X-Operator-Ref"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
 ) -> StreamingResponse:
@@ -95,9 +94,9 @@ def export_report(
             report_type=report_type,
             export_format=format,
             audit_service=audit_service,
-            workspace=_normalize_workspace_header(x_nexora_workspace),
-            operator_ref=x_operator_ref,
-            correlation_id=x_correlation_id,
+            workspace=provenance.selected_workspace,
+            operator_ref=provenance.operator_ref,
+            correlation_id=provenance.correlation_id,
             start_date=start_date,
             end_date=end_date,
             source_origin=source_origin,

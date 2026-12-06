@@ -5,7 +5,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.routes.categories import _normalize_workspace_header, get_audit_service
+from app.api.routes.categories import get_audit_service
+from app.core.provenance import RequestProvenance, get_request_provenance
 from app.db.session import get_db
 from app.schemas.purchase_order import (
     PaginatedPurchaseOrderResponse,
@@ -54,16 +55,15 @@ def create_purchase_order(
     payload: PurchaseOrderCreate,
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> PurchaseOrderResponse:
     try:
         return m11_purchase_order_service.create_draft(
             db,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_po_error(exc)
@@ -80,6 +80,7 @@ def list_purchase_orders(
     supplier_id: Optional[int] = Query(default=None, ge=1),
     order_status: Optional[str] = Query(default=None),
     split_review_flagged: Optional[bool] = Query(default=None),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ) -> PaginatedPurchaseOrderResponse:
     try:
@@ -105,6 +106,7 @@ def list_purchase_orders(
 )
 def get_purchase_order(
     po_id: int = Path(..., ge=1),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ) -> PurchaseOrderResponse:
     try:
@@ -123,8 +125,7 @@ def update_purchase_order(
     po_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> PurchaseOrderResponse:
     try:
         return m11_purchase_order_service.update_purchase_order(
@@ -132,8 +133,8 @@ def update_purchase_order(
             po_id,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_po_error(exc)
@@ -149,8 +150,7 @@ def submit_purchase_order(
     po_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> PurchaseOrderResponse:
     try:
         return m11_purchase_order_service.submit_purchase_order(
@@ -158,8 +158,8 @@ def submit_purchase_order(
             po_id,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_po_error(exc)
@@ -175,8 +175,7 @@ def approve_purchase_order(
     po_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> PurchaseOrderResponse:
     try:
         return m11_purchase_order_service.approve_purchase_order(
@@ -184,8 +183,8 @@ def approve_purchase_order(
             po_id,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_po_error(exc)
@@ -201,8 +200,7 @@ def reject_purchase_order(
     po_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> PurchaseOrderResponse:
     try:
         return m11_purchase_order_service.reject_purchase_order(
@@ -210,8 +208,8 @@ def reject_purchase_order(
             po_id,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_po_error(exc)
@@ -227,8 +225,7 @@ def cancel_purchase_order(
     po_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> PurchaseOrderResponse:
     try:
         return m11_purchase_order_service.cancel_purchase_order(
@@ -236,8 +233,8 @@ def cancel_purchase_order(
             po_id,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_po_error(exc)
@@ -253,8 +250,7 @@ def receive_purchase_order(
     po_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> PurchaseOrderReceiveResponse:
     try:
         return m11_purchase_order_service.receive_purchase_order(
@@ -262,8 +258,8 @@ def receive_purchase_order(
             po_id,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_po_error(exc)
@@ -274,7 +270,10 @@ def receive_purchase_order(
     response_model=ProcurementSettingsResponse,
     summary="Get procurement approval governance settings",
 )
-def get_procurement_settings(db: Session = Depends(get_db)) -> ProcurementSettingsResponse:
+def get_procurement_settings(
+    _provenance: RequestProvenance = Depends(get_request_provenance),
+    db: Session = Depends(get_db),
+) -> ProcurementSettingsResponse:
     return m11_purchase_order_service.get_procurement_settings(db)
 
 
@@ -287,16 +286,15 @@ def update_procurement_settings(
     payload: ProcurementSettingsUpdate,
     db: Session = Depends(get_db),
     audit_service: AuditServiceProtocol = Depends(get_audit_service),
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
-    x_correlation_id: Optional[str] = Header(default=None, alias="X-Correlation-ID"),
+    provenance: RequestProvenance = Depends(get_request_provenance),
 ) -> ProcurementSettingsResponse:
     try:
         return m11_purchase_order_service.update_procurement_settings(
             db,
             payload,
             audit_service=audit_service,
-            correlation_id=x_correlation_id,
-            workspace_header=_normalize_workspace_header(x_nexora_workspace),
+            correlation_id=provenance.correlation_id,
+            workspace_header=provenance.selected_workspace,
         )
     except Exception as exc:
         raise _handle_po_error(exc)

@@ -2,10 +2,10 @@
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.api.routes.categories import _normalize_workspace_header
+from app.core.provenance import RequestProvenance, get_request_provenance
 from app.db.session import get_db
 from app.schemas.simulator import SimulatorCalculateRequest, SimulatorCalculateResponse
 from app.services.simulator_service import (
@@ -24,12 +24,10 @@ router = APIRouter(prefix="/simulator", tags=["Procurement Simulator"])
 )
 def calculate_procurement_simulation(
     payload: SimulatorCalculateRequest,
-    x_nexora_workspace: Optional[str] = Header(default=None, alias="X-NEXORA-Workspace"),
+    _provenance: RequestProvenance = Depends(get_request_provenance),
     db: Session = Depends(get_db),
 ) -> SimulatorCalculateResponse:
     """Stateless what-if procurement calculation reusing M02, M09, and M12."""
-    if x_nexora_workspace is not None:
-        _normalize_workspace_header(x_nexora_workspace)
     try:
         return m11_simulator_service.calculate(db, payload)
     except SimulatorNotFoundError as exc:

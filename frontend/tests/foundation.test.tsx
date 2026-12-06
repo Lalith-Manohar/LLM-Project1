@@ -182,10 +182,8 @@ describe('NEXORA Shared Frontend Skeleton', () => {
     renderApp('/dashboard/user-management', 'store_manager')
     expect(screen.getByRole('heading', { name: 'User Management' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Create User' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'View User' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Edit User' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Activate / Deactivate' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Safe Deletion' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument()
+    expect(screen.getByText(/Demo Authorization/i)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Open global search' }))
     expect(screen.getByRole('dialog', { name: 'Global Search' })).toBeInTheDocument()
