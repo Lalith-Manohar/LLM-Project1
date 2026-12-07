@@ -1,3 +1,5 @@
+// Stores the user's light/dark theme choice in localStorage and toggles the
+// `dark` class on <html> so Tailwind dark styles apply across the entire app.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 
 export type ThemeMode = 'light' | 'dark'

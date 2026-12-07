@@ -41,19 +41,19 @@ export function ForecastHorizonChart({ details, stockCode }: ForecastHorizonChar
             return (
               <div key={item.horizon_days} className="space-y-1">
                 <div className="flex items-center justify-between text-xs font-medium">
-                  <span className="text-slate-700">
+                  <span className="text-zinc-700 dark:text-zinc-200">
                     D_{item.horizon_days} ({item.horizon_days} days)
                   </span>
-                  <span className="tabular-nums text-slate-900">
+                  <span className="tabular-nums text-zinc-900 dark:text-zinc-100">
                     {clampedUnits.toLocaleString(undefined, { maximumFractionDigits: 2 })} units
-                    <span className="ml-2 text-slate-500">
+                    <span className="ml-2 text-zinc-500 dark:text-zinc-400">
                       ({dailyAvg.toFixed(2)} / day)
                     </span>
                   </span>
                 </div>
-                <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-zinc-200/80 dark:bg-[#23252c]">
                   <div
-                    className="h-full rounded-full bg-indigo-600 transition-all duration-300"
+                    className="h-full rounded-full bg-indigo-600 transition-all duration-300 dark:bg-indigo-500"
                     style={{ width: `${Math.max(clampedUnits > 0 ? 4 : 0, widthPct)}%` }}
                   />
                 </div>

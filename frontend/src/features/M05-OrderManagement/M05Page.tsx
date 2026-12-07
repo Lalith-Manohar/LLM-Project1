@@ -4,6 +4,8 @@ import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { formatM05ApiError, m05Api } from './services/m05Api'
 import type { Order } from './types'
 
+// M05 Order Management: manages customer orders from draft to confirmation (reserving stock),
+// partial or full fulfillment, and cancellation via /api/v1/orders.
 export function M05Page() {
   const { activeWorkspace } = useWorkspace()
   const [orders, setOrders] = useState<Order[]>([])

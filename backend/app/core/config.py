@@ -1,4 +1,9 @@
-"""Core configuration module for NEXORA backend."""
+"""Core configuration module for NEXORA backend.
+
+Defines operational MySQL (`nexora_db`) vs. test (`TEST_DATABASE_URL`) settings and
+provides `require_destructive_mysql_test_url()` so destructive integration tests cannot
+run against `nexora_db` unless `NEXORA_ALLOW_DESTRUCTIVE_MYSQL_TESTS=1` is explicitly set.
+"""
 
 import os
 from pathlib import Path

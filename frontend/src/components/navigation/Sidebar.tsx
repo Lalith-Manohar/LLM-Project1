@@ -1,15 +1,25 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useParams } from 'react-router-dom'
 import {
+  Activity,
+  AlertTriangle,
+  BarChart3,
   Bell,
+  Boxes,
+  CalendarRange,
   ChevronDown,
-  ChevronRight,
+  ClipboardList,
   FileSpreadsheet,
   History,
   LayoutDashboard,
   Layers,
+  Package,
   PanelLeftClose,
   PanelLeftOpen,
+  Receipt,
+  ShoppingBag,
+  Sparkles,
+  Truck,
   Users,
   X,
 } from 'lucide-react'
@@ -33,6 +43,20 @@ const MODULE_GROUPS: ModuleGroupName[] = [
   'Group 5 — Business Operations',
 ]
 
+const TAB_ICONS: Record<string, typeof Layers> = {
+  'catalog-suppliers': Package,
+  'sales-orders': ShoppingBag,
+  'business-insights': BarChart3,
+  'seasonality-lifecycle': CalendarRange,
+  'inventory-movements': Boxes,
+  'procurement-planning': ClipboardList,
+  'forecasting-planning': Sparkles,
+  'anomaly-detection': AlertTriangle,
+  returns: Layers,
+  finance: Receipt,
+  'shipping-delivery': Truck,
+}
+
 function readInitialCollapsed(): boolean {
   if (typeof window === 'undefined') return false
   try {
@@ -47,6 +71,11 @@ interface SidebarProps {
   onCloseMobile: () => void
 }
 
+/**
+ * Compact monochromatic Linear-inspired navigation rail.
+ * Filters consolidated tabs by activeWorkspace permissions and renders
+ * as a true hidden-when-closed drawer below `lg` to prevent tablet edge peeking.
+ */
 export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   const { activeWorkspace } = useWorkspace()
   const { moduleId, tabId } = useParams<{ moduleId?: string; tabId?: string }>()
@@ -85,18 +114,18 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
 
   const linkClass = (isActive: boolean) =>
     cn(
-      'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors',
+      'relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500',
       collapsed && 'justify-center px-2',
       isActive
-        ? 'bg-blue-600/20 font-medium text-teal-300 ring-1 ring-inset ring-blue-500/40'
-        : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+        ? 'bg-indigo-500/10 font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:rounded-full before:bg-indigo-600 dark:before:bg-indigo-400'
+        : 'text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-[#1b1d22] dark:hover:text-zinc-100'
     )
 
   return (
     <>
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-950/60 lg:hidden"
+          className="nx-backdrop-in fixed inset-0 z-40 bg-zinc-950/60 backdrop-blur-[1px] lg:hidden"
           onClick={onCloseMobile}
           aria-hidden="true"
         />
@@ -105,15 +134,16 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
         aria-label="Sidebar navigation"
         data-collapsed={collapsed ? 'true' : 'false'}
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-800 bg-[#0f172a] text-slate-100 transition-all dark:bg-[#090f1d]',
-          'lg:static lg:z-auto lg:translate-x-0',
-          mobileOpen ? 'translate-x-0' : '-translate-x-full',
-          collapsed ? 'w-16' : 'w-72'
+          'flex-col border-r border-zinc-200/90 bg-[#f4f4f5] text-zinc-800 transition-[width] duration-200 ease-out dark:border-[#23252c] dark:bg-[#111215] dark:text-zinc-200',
+          mobileOpen
+            ? 'fixed inset-y-0 left-0 z-50 flex overflow-hidden shadow-modal lg:static lg:z-auto lg:shadow-none'
+            : 'hidden lg:flex',
+          collapsed ? 'w-16' : 'w-60'
         )}
       >
-        <div className="flex items-center justify-between border-b border-slate-800 px-3 py-3">
+        <div className="flex h-11 items-center justify-between border-b border-zinc-200/80 px-3 dark:border-[#23252c]">
           {!collapsed && (
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Navigation ({visibleTabs.length})
             </span>
           )}
@@ -123,7 +153,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
               onClick={toggleCollapsed}
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="hidden rounded-md p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white lg:inline-flex"
+              className="hidden rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-zinc-200/70 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-zinc-400 dark:hover:bg-[#1b1d22] dark:hover:text-zinc-100 lg:inline-flex"
             >
               {collapsed ? (
                 <PanelLeftOpen className="h-4 w-4" />
@@ -135,14 +165,14 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
               type="button"
               onClick={onCloseMobile}
               aria-label="Close navigation"
-              className="rounded-md p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden"
+              className="rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-zinc-200/70 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-zinc-400 dark:hover:bg-[#1b1d22] dark:hover:text-zinc-100 lg:hidden"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-2.5 py-4">
+        <div className="nx-scrollbar flex-1 space-y-3.5 overflow-y-auto px-2 py-3">
           <NavLink
             to="/dashboard"
             end
@@ -150,11 +180,11 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
             title="Dashboard"
             className={({ isActive }) => linkClass(isActive)}
           >
-            <LayoutDashboard className="h-4 w-4 shrink-0" />
+            <LayoutDashboard className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
             {!collapsed && <span>Dashboard</span>}
           </NavLink>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {MODULE_GROUPS.map((group) => {
               const groupTabs = visibleTabs.filter((t) => t.group === group)
               if (groupTabs.length === 0) return null
@@ -168,14 +198,15 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                       type="button"
                       onClick={() => toggleGroup(group)}
                       aria-expanded={isExpanded}
-                      className="flex w-full items-center justify-between rounded-md px-2 py-1 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
+                      className="flex w-full items-center justify-between rounded-md px-2 py-1 text-left text-[11px] font-semibold uppercase tracking-wider text-zinc-500 transition-colors hover:bg-zinc-200/60 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-zinc-400 dark:hover:bg-[#1b1d22] dark:hover:text-zinc-200"
                     >
                       <span>{shortGroup}</span>
-                      {isExpanded ? (
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      ) : (
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      )}
+                      <ChevronDown
+                        className={cn(
+                          'h-3.5 w-3.5 transition-transform duration-150',
+                          !isExpanded && '-rotate-90'
+                        )}
+                      />
                     </button>
                   )}
 
@@ -184,6 +215,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                       {groupTabs.map((tab) => {
                         const tabMods = getTabModulesForWorkspace(tab.id, activeWorkspace)
                         const modCodeSummary = tabMods.map((m) => m.id).join('+')
+                        const TabIcon = TAB_ICONS[tab.id] ?? Activity
                         return (
                           <li key={tab.id}>
                             <NavLink
@@ -198,9 +230,9 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                                 </span>
                               ) : (
                                 <>
-                                  <Layers className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                                  <TabIcon className="h-3.5 w-3.5 shrink-0 opacity-75" />
                                   <span className="flex-1 truncate">{tab.name}</span>
-                                  <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-300">
+                                  <span className="shrink-0 rounded border border-zinc-200/80 bg-white/80 px-1 py-0.5 font-mono text-[10px] font-medium text-zinc-500 dark:border-[#2c2f38] dark:bg-[#141519] dark:text-zinc-400">
                                     {modCodeSummary}
                                   </span>
                                 </>
@@ -216,9 +248,9 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
             })}
           </div>
 
-          <div className="border-t border-slate-800 pt-3">
+          <div className="border-t border-zinc-200/80 pt-3 dark:border-[#23252c]">
             {!collapsed && (
-              <div className="mb-1.5 px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="mb-1.5 px-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 System
               </div>
             )}
@@ -231,7 +263,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                     title="User Management"
                     className={({ isActive }) => linkClass(isActive)}
                   >
-                    <Users className="h-4 w-4 shrink-0" />
+                    <Users className="h-3.5 w-3.5 shrink-0 opacity-75" />
                     {!collapsed && <span>User Management</span>}
                   </NavLink>
                 </li>
@@ -243,7 +275,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                   title="SYS-02 — Centralized History & Audit"
                   className={({ isActive }) => linkClass(isActive)}
                 >
-                  <History className="h-4 w-4 shrink-0" />
+                  <History className="h-3.5 w-3.5 shrink-0 opacity-75" />
                   {!collapsed && <span>History &amp; Audit</span>}
                 </NavLink>
               </li>
@@ -254,7 +286,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                   title="SYS-03 — Smart Alerts"
                   className={({ isActive }) => linkClass(isActive)}
                 >
-                  <Bell className="h-4 w-4 shrink-0" />
+                  <Bell className="h-3.5 w-3.5 shrink-0 opacity-75" />
                   {!collapsed && <span>Smart Alerts</span>}
                 </NavLink>
               </li>
@@ -265,7 +297,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                   title="SYS-04 — Reports & Export"
                   className={({ isActive }) => linkClass(isActive)}
                 >
-                  <FileSpreadsheet className="h-4 w-4 shrink-0" />
+                  <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 opacity-75" />
                   {!collapsed && <span>Reports &amp; Exports</span>}
                 </NavLink>
               </li>

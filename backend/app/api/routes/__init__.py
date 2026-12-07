@@ -1,4 +1,8 @@
-"""API routes module initialization."""
+"""API routes module initialization.
+
+Mounts all domain FastAPI routers (M01–M18, SYS-01–SYS-04, setup, and experimental
+forecasting) under the `/api/v1` prefix configured in `app/main.py`.
+"""
 
 from fastapi import APIRouter
 from app.api.routes import alerts

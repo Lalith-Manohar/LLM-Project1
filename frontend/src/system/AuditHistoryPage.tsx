@@ -54,6 +54,8 @@ function outboxVariant(status: string): 'success' | 'warning' | 'danger' | 'info
   return 'neutral'
 }
 
+// SYS-02 Centralized History & Audit: displays immutable Tier 1 audit_logs and Tier 2
+// audit_outbox delivery diagnostics with module, action, outcome, and correlation filters.
 export function AuditHistoryPage() {
   const { activeWorkspace } = useWorkspace()
   const isStoreManager = activeWorkspace === 'store_manager'

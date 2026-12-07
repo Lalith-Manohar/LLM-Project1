@@ -1,3 +1,7 @@
+/**
+ * Application bootstrap entrypoint.
+ * Mounts ThemeProvider, WorkspaceProvider, BrowserRouter, and AppRouter inside React.StrictMode.
+ */
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { AppProviders } from '@/app/providers/AppProviders'

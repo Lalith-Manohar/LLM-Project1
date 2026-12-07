@@ -1,3 +1,5 @@
+// M11 Purchase Planning Simulator & POs: lets authorized roles run what-if procurement
+// simulations, draft purchase orders, follow tiered approval rules, and record goods receipts.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import {

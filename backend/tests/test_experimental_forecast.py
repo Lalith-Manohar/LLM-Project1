@@ -794,7 +794,14 @@ def test_cache_invalidation_changed_source_mtime_rebuilds():
 
         service2 = PointInTimePriceService(data_dir=tmp_path)
         service2.load_index(cache_path=cache_json, sales_path=sales_csv)
-        assert service2._cache_metadata["source_mtime"] == new_time, "Cache was not rebuilt when source mtime changed!"
+        assert service2.get_status()["stale"] is True
+        assert service2.get_status()["cache_verified"] is False
+        assert service2._cache_metadata["source_mtime"] == old_mtime
+
+        service2.rebuild_index(cache_path=cache_json, sales_path=sales_csv)
+        assert service2.get_status()["stale"] is False
+        assert service2.get_status()["cache_verified"] is True
+        assert service2._cache_metadata["source_mtime"] == new_time, "Cache was not rebuilt when rebuild_index() was called!"
 
 
 def test_cache_invalidation_changed_source_size_rebuilds():
@@ -820,6 +827,11 @@ def test_cache_invalidation_changed_source_size_rebuilds():
 
         service2 = PointInTimePriceService(data_dir=tmp_path)
         service2.load_index(cache_path=cache_json, sales_path=sales_csv)
+        assert service2.get_status()["stale"] is True
+        assert service2._cache_metadata["source_size"] == old_size
+
+        service2.load_index(cache_path=cache_json, sales_path=sales_csv, rebuild_if_stale=True)
+        assert service2.get_status()["stale"] is False
         assert service2._cache_metadata["source_size"] == new_size
         # Expanding mean: (10 + 20) / 2 = 15.0
         assert service2.get_price("SKU_D", as_of_date=None) == 15.0
@@ -848,6 +860,9 @@ def test_cache_invalidation_missing_metadata_rebuilds():
 
         service2 = PointInTimePriceService(data_dir=tmp_path)
         service2.load_index(cache_path=cache_json, sales_path=sales_csv)
+        assert service2.get_status()["stale"] is True
+
+        service2.rebuild_index(cache_path=cache_json, sales_path=sales_csv)
         assert "source_size" in service2._cache_metadata, "Failed to restore metadata upon rebuild!"
 
 
@@ -1093,6 +1108,102 @@ def test_fresh_clone_self_healing_preprocessing():
         assert service.is_loaded is True
         # TEST1 has two valid sales: (2.5 + 3.0) / 2 = 2.75
         assert service.get_price("TEST1", as_of_date=None) == 2.75
+
+
+def test_startup_preserves_stale_canonical_pit_cache_without_overwrite(monkeypatch):
+    """Ordinary startup (HistoricalDataService.load_dataset + ensure_loaded) never overwrites an existing canonical PIT cache."""
+    import hashlib
+    from app.services.historical_data_service import HistoricalDataService
+    from ml.src import point_in_time_price as pit_mod
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_path = Path(tmpdir)
+        daily_csv = tmp_path / "daily_product_demand.csv"
+        sales_csv = tmp_path / "clean_gross_sales.csv"
+        cache_json = tmp_path / "pit_sku_price_history.json"
+
+        daily_csv.write_text("StockCode,date,daily_demand\nSKU_H,2010-08-01,3\n", encoding="utf-8")
+        _create_synthetic_sales_csv(sales_csv, [["SKU_H", 3, 14.5, "2010-08-01 10:00:00", "500020"]])
+
+        isolated_pit = pit_mod.PointInTimePriceService(data_dir=tmp_path)
+        isolated_pit.build_and_save_index(sales_path=sales_csv, cache_path=cache_json)
+        initial_hash = hashlib.sha256(cache_json.read_bytes()).hexdigest()
+        initial_mtime_ns = cache_json.stat().st_mtime_ns
+
+        # Simulate git clone / copy mtime drift + appended source row
+        new_time = isolated_pit.history_cache_path.stat().st_mtime + 200.0
+        with open(sales_csv, "a", encoding="latin1") as f:
+            f.write("SKU_H,2,99.5,2010-08-02 10:00:00,500021\n")
+        os.utime(sales_csv, (new_time, new_time))
+
+        monkeypatch.setattr(pit_mod, "pit_price_service", isolated_pit)
+
+        hds = HistoricalDataService(data_path=str(daily_csv))
+        hds.load_dataset()
+        isolated_pit.ensure_loaded()
+
+        assert hashlib.sha256(cache_json.read_bytes()).hexdigest() == initial_hash
+        assert cache_json.stat().st_mtime_ns == initial_mtime_ns
+        assert isolated_pit.is_loaded is True
+        assert isolated_pit.get_status()["stale"] is True
+        assert isolated_pit.get_price("SKU_H", as_of_date=None) == 14.5
+
+
+def test_explicit_pit_rebuild_index_regenerates_stale_cache():
+    """Explicit maintenance rebuild_index() regenerates a stale cache and clears stale status."""
+    from ml.src.point_in_time_price import PointInTimePriceService
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_path = Path(tmpdir)
+        sales_csv = tmp_path / "clean_gross_sales.csv"
+        cache_json = tmp_path / "pit_sku_price_history.json"
+
+        _create_synthetic_sales_csv(sales_csv, [["SKU_J", 1, 10.0, "2010-09-01 10:00:00", "500030"]])
+        service = PointInTimePriceService(data_dir=tmp_path)
+        service.build_and_save_index(sales_path=sales_csv, cache_path=cache_json)
+
+        with open(sales_csv, "a", encoding="latin1") as f:
+            f.write("SKU_J,1,30.0,2010-09-02 10:00:00,500031\n")
+
+        service.load_index(cache_path=cache_json, sales_path=sales_csv, rebuild_if_stale=False)
+        assert service.get_status()["stale"] is True
+        assert service.get_price("SKU_J", as_of_date=None) == 10.0
+
+        service.rebuild_index(cache_path=cache_json, sales_path=sales_csv)
+        assert service.get_status()["stale"] is False
+        assert service.get_status()["cache_verified"] is True
+        assert service.get_price("SKU_J", as_of_date=None) == 20.0
+
+
+def test_load_index_without_args_preserves_stale_cache_sha256():
+    """Calling load_index() with NO optional arguments against a stale cache preserves its exact SHA-256."""
+    import hashlib
+    from ml.src.point_in_time_price import PointInTimePriceService
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_path = Path(tmpdir)
+        sales_csv = tmp_path / "clean_gross_sales.csv"
+        cache_json = tmp_path / "pit_sku_price_history.json"
+
+        _create_synthetic_sales_csv(sales_csv, [["SKU_K", 2, 11.0, "2010-10-01 10:00:00", "500040"]])
+        builder = PointInTimePriceService(data_dir=tmp_path)
+        builder.rebuild_index()
+        expected_sha256 = hashlib.sha256(cache_json.read_bytes()).hexdigest()
+
+        # Modify source mtime & contents so cache is stale
+        with open(sales_csv, "a", encoding="latin1") as f:
+            f.write("SKU_K,2,49.0,2010-10-02 10:00:00,500041\n")
+        new_mtime = sales_csv.stat().st_mtime + 500.0
+        os.utime(sales_csv, (new_mtime, new_mtime))
+
+        # Ordinary no-argument load_index() + ensure_loaded() + get_price() must NOT overwrite cache
+        reader = PointInTimePriceService(data_dir=tmp_path)
+        reader.load_index()
+        reader.ensure_loaded()
+        assert reader.get_price("SKU_K", as_of_date=None) == 11.0
+        assert reader.get_status()["stale"] is True
+        assert reader.get_status()["cache_verified"] is False
+        assert hashlib.sha256(cache_json.read_bytes()).hexdigest() == expected_sha256
 
 
 

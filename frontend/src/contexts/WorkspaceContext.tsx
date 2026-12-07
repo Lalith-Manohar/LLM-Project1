@@ -56,6 +56,11 @@ interface WorkspaceProviderProps {
   initialWorkspace?: WorkspaceId
 }
 
+/**
+ * Provides active operational workspace (`store_manager`, `inventory_staff`, `purchase_manager`,
+ * `finance_staff`) and `demo_user` provenance persisted to `localStorage`.
+ * NOTE: UI context only — does not perform password authentication or cryptographic RBAC.
+ */
 export function WorkspaceProvider({ children, initialWorkspace }: WorkspaceProviderProps) {
   const [hasSavedWorkspace, setHasSavedWorkspace] = useState<boolean>(
     () => initialWorkspace !== undefined || readStoredWorkspace() !== null

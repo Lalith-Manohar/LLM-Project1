@@ -28,6 +28,8 @@ import {
 } from './services/m01Api'
 import type { Category, Product, ProductSortField, SortDirection } from './types'
 
+// M01 Product Management: lists catalog SKUs and categories, keeps unpriced historical
+// UCI SKUs clearly labeled alongside priced INR products, and manages product/UoM modals.
 export function M01Page() {
   const { activeWorkspace } = useWorkspace()
   const [searchParams] = useSearchParams()

@@ -47,12 +47,14 @@ const SYSTEM_DEFAULTS: AnomalyConfig = {
 }
 
 const SEVERITY_BADGE: Record<AnomalySeverity, string> = {
-  CRITICAL: 'bg-red-100 text-red-800 border-red-200',
-  HIGH: 'bg-orange-100 text-orange-800 border-orange-200',
-  MEDIUM: 'bg-amber-100 text-amber-800 border-amber-200',
-  LOW: 'bg-slate-100 text-slate-700 border-slate-200',
+  CRITICAL: 'bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60',
+  HIGH: 'bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800/60',
+  MEDIUM: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60',
+  LOW: 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-[#1b1d22] dark:text-zinc-300 dark:border-[#2c2f38]',
 }
 
+// M15 Anomaly Detection: displays anomaly KPIs, severity breakdowns, expandable event
+// history, and Store Manager-only threshold configuration & manual scan controls.
 export function M15Page() {
   const { activeWorkspace } = useWorkspace()
   const isStoreManager = activeWorkspace === 'store_manager'

@@ -1,3 +1,5 @@
+// M10 Stock Movement Tracking: shows the read-only physical inventory movement ledger
+// (sales, receipts, reversals, returns) with search, date filters, and detail inspection.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {

@@ -4,35 +4,167 @@
 
 @layer base {
   :root {
-    --nx-bg-app: #f8fafc;
+    --nx-bg-app: #f7f7f8;
     --nx-bg-surface: #ffffff;
-    --nx-bg-subtle: #f1f5f9;
-    --nx-bg-sidebar: #0f172a;
-    --nx-border: #e2e8f0;
-    --nx-text-primary: #0f172a;
-    --nx-text-secondary: #475569;
-    --nx-accent-blue: #2563eb;
-    --nx-accent-teal: #0d9488;
+    --nx-bg-subtle: #f4f4f5;
+    --nx-bg-sidebar: #f4f4f5;
+    --nx-border: #e4e4e7;
+    --nx-text-primary: #111113;
+    --nx-text-secondary: #52525b;
+    --nx-accent-indigo: #5e6ad2;
+
+    /* Semantic HSL channel tokens for analytics & intelligence views */
+    --background: 240 6% 97%;
+    --foreground: 240 6% 7%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 6% 7%;
+    --primary: 234 56% 60%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 5% 96%;
+    --secondary-foreground: 240 6% 10%;
+    --muted: 240 5% 95%;
+    --muted-foreground: 240 4% 40%;
+    --accent: 234 56% 60%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 347 77% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 6% 90%;
   }
 
   .dark {
     color-scheme: dark;
-    --nx-bg-app: #0b1220;
-    --nx-bg-surface: #111a2e;
-    --nx-bg-subtle: #18233c;
-    --nx-bg-sidebar: #090f1d;
-    --nx-border: #1e293b;
-    --nx-text-primary: #f1f5f9;
-    --nx-text-secondary: #94a3b8;
-    --nx-accent-blue: #3b82f6;
-    --nx-accent-teal: #14b8a6;
+    --nx-bg-app: #0b0c0e;
+    --nx-bg-surface: #141519;
+    --nx-bg-subtle: #1b1d22;
+    --nx-bg-sidebar: #111215;
+    --nx-border: #23252c;
+    --nx-text-primary: #f4f4f6;
+    --nx-text-secondary: #8a8f98;
+    --nx-accent-indigo: #7c86ff;
+
+    --background: 220 12% 5%;
+    --foreground: 240 10% 96%;
+    --card: 228 11% 9%;
+    --card-foreground: 240 10% 96%;
+    --primary: 235 82% 70%;
+    --primary-foreground: 220 12% 7%;
+    --secondary: 223 12% 13%;
+    --secondary-foreground: 240 10% 94%;
+    --muted: 223 12% 12%;
+    --muted-foreground: 218 8% 58%;
+    --accent: 235 82% 70%;
+    --accent-foreground: 220 12% 7%;
+    --destructive: 347 77% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 225 11% 16%;
   }
 
   body {
     background-color: var(--nx-bg-app);
     color: var(--nx-text-primary);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     @apply antialiased;
   }
+}
+
+/* Subtle architectural dot-grid for Workspace Selection */
+.nx-dot-grid {
+  background-image: radial-gradient(rgba(17, 17, 19, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.dark .nx-dot-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+}
+
+/* Lightweight enterprise motion primitives */
+@keyframes nx-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nx-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nx-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes nx-dropdown-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.nx-fade-in {
+  animation: nx-fade-in 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nx-backdrop-in {
+  animation: nx-backdrop-in 140ms ease-out both;
+}
+
+.nx-modal-in {
+  animation: nx-modal-in 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nx-dropdown-in {
+  animation: nx-dropdown-in 130ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-fade-in,
+  .nx-backdrop-in,
+  .nx-modal-in,
+  .nx-dropdown-in {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Refined thin scrollbars */
+.nx-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.nx-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.nx-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(113, 113, 122, 0.3);
+  border-radius: 9999px;
+}
+.nx-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(113, 113, 122, 0.5);
 }
 
 /* Fallback dark-mode contrast for feature views that omit explicit dark: variants */
@@ -43,13 +175,13 @@
   background-color: var(--nx-bg-subtle);
 }
 .dark .bg-slate-100:not([class*="dark:bg-"]) {
-  background-color: #1e293b;
+  background-color: #1b1d22;
 }
 .dark .border-slate-200:not([class*="dark:border-"]) {
   border-color: var(--nx-border);
 }
 .dark .border-slate-300:not([class*="dark:border-"]) {
-  border-color: #334155;
+  border-color: #2c2f38;
 }
 .dark .text-slate-900:not([class*="dark:text-"]),
 .dark .text-slate-800:not([class*="dark:text-"]) {
@@ -57,14 +189,14 @@
 }
 .dark .text-slate-700:not([class*="dark:text-"]),
 .dark .text-slate-600:not([class*="dark:text-"]) {
-  color: #cbd5e1;
+  color: #d4d4d8;
 }
 .dark .text-slate-500:not([class*="dark:text-"]) {
   color: var(--nx-text-secondary);
 }
 .dark select:not([class*="dark:bg-"]),
 .dark textarea:not([class*="dark:bg-"]) {
-  background-color: #0f172a;
+  background-color: #111215;
   color: var(--nx-text-primary);
-  border-color: #334155;
+  border-color: #2c2f38;
 }

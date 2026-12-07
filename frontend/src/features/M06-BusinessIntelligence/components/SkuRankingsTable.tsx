@@ -105,42 +105,46 @@ export function SkuRankingsTable({
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>#</TableHead>
-                      <TableHead>SKU</TableHead>
-                      <TableHead>Description</TableHead>
-                      <TableHead className="text-right">Gross Units</TableHead>
-                      <TableHead className="text-right">Net Units</TableHead>
-                      <TableHead className="text-right">Gross Revenue</TableHead>
-                      <TableHead className="text-right">Net Revenue</TableHead>
-                      <TableHead className="text-right">Orders</TableHead>
-                      <TableHead className="text-right">Velocity/Day</TableHead>
-                      <TableHead>Velocity Flag</TableHead>
+                      <TableHead className="px-3">#</TableHead>
+                      <TableHead className="px-3">SKU</TableHead>
+                      <TableHead className="px-3">Description</TableHead>
+                      <TableHead className="px-3 text-right whitespace-nowrap">Gross Units</TableHead>
+                      <TableHead className="px-3 text-right whitespace-nowrap">Net Units</TableHead>
+                      <TableHead className="px-3 text-right whitespace-nowrap">Gross Revenue</TableHead>
+                      <TableHead className="px-3 text-right whitespace-nowrap">Net Revenue</TableHead>
+                      <TableHead className="px-3 text-right whitespace-nowrap">Orders</TableHead>
+                      <TableHead className="px-3 text-right whitespace-nowrap">Velocity/Day</TableHead>
+                      <TableHead className="px-3 whitespace-nowrap">Velocity Flag</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {block.items.map((item) => (
                       <TableRow key={`${block.source_origin}-${item.stock_code}`}>
-                        <TableCell>{item.rank}</TableCell>
-                        <TableCell className="font-mono font-medium">{item.stock_code}</TableCell>
-                        <TableCell className="max-w-xs truncate">{item.description}</TableCell>
-                        <TableCell className="text-right font-mono">
+                        <TableCell className="px-3 tabular-nums">{item.rank}</TableCell>
+                        <TableCell className="px-3 font-mono font-medium whitespace-nowrap">{item.stock_code}</TableCell>
+                        <TableCell className="max-w-[180px] truncate px-3" title={item.description}>
+                          {item.description}
+                        </TableCell>
+                        <TableCell className="px-3 text-right font-mono tabular-nums whitespace-nowrap">
                           {formatMetricNumber(item.gross_units, 0)}
                         </TableCell>
-                        <TableCell className="text-right font-mono">
+                        <TableCell className="px-3 text-right font-mono tabular-nums whitespace-nowrap">
                           {formatMetricNumber(item.net_units, 0)}
                         </TableCell>
-                        <TableCell className="text-right font-mono">
+                        <TableCell className="px-3 text-right font-mono tabular-nums whitespace-nowrap">
                           {formatCurrencyAmount(item.gross_revenue, block.currency)}
                         </TableCell>
-                        <TableCell className="text-right font-mono">
+                        <TableCell className="px-3 text-right font-mono tabular-nums whitespace-nowrap">
                           {formatCurrencyAmount(item.net_revenue, block.currency)}
                         </TableCell>
-                        <TableCell className="text-right font-mono">
+                        <TableCell className="px-3 text-right font-mono tabular-nums whitespace-nowrap">
                           {item.order_count.toLocaleString()}
                         </TableCell>
-                        <TableCell className="text-right font-mono">{item.avg_daily_velocity}</TableCell>
-                        <TableCell>
-                          <Badge variant={item.is_slow_moving ? 'outline' : 'secondary'}>
+                        <TableCell className="px-3 text-right font-mono tabular-nums whitespace-nowrap">
+                          {item.avg_daily_velocity}
+                        </TableCell>
+                        <TableCell className="px-3 whitespace-nowrap">
+                          <Badge variant={item.is_slow_moving ? 'outline' : 'secondary'} className="whitespace-nowrap">
                             {item.is_slow_moving ? 'Slow-Moving' : 'Above Median'}
                           </Badge>
                         </TableCell>

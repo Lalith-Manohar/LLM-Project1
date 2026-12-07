@@ -1,4 +1,8 @@
-"""M09 Inventory Control read/query service (Stage 1: 5-metric stock views)."""
+"""M09 Inventory Control read/query service (Stage 1: 5-metric stock views).
+
+Always keeps Physical, Reserved, Available (Physical - Reserved), Incoming (approved/
+partially_received POs only), and Projected Available (Available + Incoming) separate.
+"""
 
 from contextlib import contextmanager
 from decimal import Decimal

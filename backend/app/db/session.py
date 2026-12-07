@@ -1,4 +1,8 @@
-"""Lazy SQLAlchemy 2.x engine and session lifecycle management."""
+"""Lazy SQLAlchemy 2.x engine and session lifecycle management.
+
+Provides `get_db()` for FastAPI dependency injection, closing sessions cleanly after
+each request while keeping the engine lazy so offline unit tests can override `get_db`.
+"""
 
 from contextlib import contextmanager
 from typing import Generator, Optional, Union

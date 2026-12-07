@@ -14,17 +14,17 @@ export function EmptyState({ title, description, icon, action, className }: Empt
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white px-6 py-10 text-center',
-        'dark:border-slate-700 dark:bg-[#111a2e]',
+        'flex flex-col items-center justify-center rounded-lg border border-dashed border-zinc-300/90 bg-white px-6 py-10 text-center',
+        'dark:border-[#2c2f38] dark:bg-[#141519]',
         className
       )}
     >
-      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-        {icon ?? <Inbox className="h-5 w-5" />}
+      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-100 text-zinc-500 ring-1 ring-zinc-200/80 dark:bg-[#1b1d22] dark:text-zinc-400 dark:ring-[#2c2f38]">
+        {icon ?? <Inbox className="h-4 w-4" />}
       </div>
-      <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h4>
+      <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{title}</h4>
       {description && (
-        <p className="mt-1 max-w-md text-sm text-slate-500 dark:text-slate-400">{description}</p>
+        <p className="mt-1 max-w-md text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">{description}</p>
       )}
       {action && <div className="mt-4">{action}</div>}
     </div>

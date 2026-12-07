@@ -5,6 +5,8 @@ import { SupplierProductsPanel } from './components/SupplierProductsPanel'
 import { formatM02ApiError, m02Api } from './services/m02Api'
 import type { Supplier } from './types'
 
+// M02 Supplier Management: displays vendor records, active status filters, and
+// supplier-product mappings (including lead times used by M11 and M14).
 export function M02Page() {
   const { activeWorkspace } = useWorkspace()
   const [suppliers, setSuppliers] = useState<Supplier[]>([])

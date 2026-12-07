@@ -35,6 +35,11 @@ function buildUrl(path: string): string {
   return `${API_BASE_URL}${normalizedPath}`
 }
 
+/**
+ * Shared HTTP client for FastAPI `/api/v1` calls.
+ * Automatically attaches `X-NEXORA-Demo-User` from localStorage for backend provenance
+ * and uses same-origin proxy paths when accessed via non-localhost hosts (e.g. ngrok).
+ */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { body, headers, ...rest } = options
   const hasJsonBody = body !== undefined && !(body instanceof FormData)

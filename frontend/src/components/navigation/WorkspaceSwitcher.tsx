@@ -7,6 +7,10 @@ import {
   getVisibleSupportingCapabilities,
 } from '@/utils/modules'
 
+/**
+ * Header workspace selector. Switching workspaces updates provenance headers and
+ * automatically redirects out of modules or admin screens restricted for the new role.
+ */
 export function WorkspaceSwitcher() {
   const { activeWorkspace, setWorkspace } = useWorkspace()
   const navigate = useNavigate()
@@ -35,13 +39,13 @@ export function WorkspaceSwitcher() {
   }
 
   return (
-    <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+    <label className="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
       <span className="hidden xl:inline">Workspace:</span>
       <select
         aria-label="Switch workspace"
         value={activeWorkspace}
         onChange={(e) => handleChange(e.target.value as WorkspaceId)}
-        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-blue-900"
+        className="h-8 rounded-md border border-zinc-300/90 bg-white px-2.5 text-xs font-medium text-zinc-800 shadow-card transition-colors hover:border-zinc-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-[#2c2f38] dark:bg-[#141519] dark:text-zinc-100 dark:hover:border-zinc-600"
       >
         {WORKSPACES.map((ws) => (
           <option key={ws.id} value={ws.id}>

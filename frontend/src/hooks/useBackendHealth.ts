@@ -8,6 +8,8 @@ interface BackendHealthState {
   isError: boolean
 }
 
+// Polls GET /health on mount so the header BackendStatusBadge can show whether
+// the FastAPI server is reachable.
 export function useBackendHealth(): BackendHealthState {
   const [state, setState] = useState<BackendHealthState>({
     data: null,

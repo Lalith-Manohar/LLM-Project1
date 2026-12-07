@@ -1,3 +1,5 @@
+// SYS-03 Smart Alerts: lists actionable operational alerts by severity and module and
+// notifies the topbar bell badge when alerts are acknowledged or resolved.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Bell, Check, CheckCheck, RefreshCw } from 'lucide-react'
 import { Card, CardContent, EmptyState, PageHeader, StatusBadge } from '@/components/shared'

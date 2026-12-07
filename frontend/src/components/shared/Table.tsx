@@ -5,35 +5,35 @@ import { cn } from '@/utils/cn'
 
 export function TableElement({ className, ...props }: TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111a2e]">
-      <table className={cn('min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800', className)} {...props} />
+    <div className="nx-scrollbar overflow-x-auto rounded-lg border border-zinc-200/90 bg-white shadow-card dark:border-[#23252c] dark:bg-[#141519]">
+      <table className={cn('min-w-full divide-y divide-zinc-200/80 text-left text-sm dark:divide-[#23252c]', className)} {...props} />
     </div>
   )
 }
 
 export function TableHeader({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn('bg-slate-50 dark:bg-slate-900/70', className)} {...props} />
+  return <thead className={cn('bg-zinc-50/90 dark:bg-[#111215]', className)} {...props} />
 }
 
 export function TableBody({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody className={cn('divide-y divide-slate-100 bg-white dark:divide-slate-800/80 dark:bg-[#111a2e]', className)} {...props} />
+  return <tbody className={cn('divide-y divide-zinc-100 bg-white dark:divide-[#23252c]/80 dark:bg-[#141519]', className)} {...props} />
 }
 
 export function TableRow({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn('hover:bg-slate-50/70 dark:hover:bg-slate-800/40', className)} {...props} />
+  return <tr className={cn('transition-colors duration-100 hover:bg-zinc-50/90 dark:hover:bg-[#1b1d22]', className)} {...props} />
 }
 
 export function TableHead({ className, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
   return (
     <th
-      className={cn('px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400', className)}
+      className={cn('px-3.5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400', className)}
       {...props}
     />
   )
 }
 
 export function TableCell({ className, ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn('px-4 py-3 text-slate-700 dark:text-slate-300', className)} {...props} />
+  return <td className={cn('px-3.5 py-2.5 text-zinc-700 dark:text-zinc-300', className)} {...props} />
 }
 
 export interface TableColumn<T> {
@@ -53,6 +53,10 @@ export interface TableProps<T> {
   className?: string
 }
 
+/**
+ * Shared responsive Table primitive. Contained horizontal overflow keeps
+ * wide operational tables scrollable inside their card without breaking page width.
+ */
 export function Table<T>({
   columns,
   data,
@@ -73,18 +77,18 @@ export function Table<T>({
   return (
     <div
       className={cn(
-        'overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111a2e]',
+        'nx-scrollbar overflow-x-auto rounded-lg border border-zinc-200/90 bg-white shadow-card dark:border-[#23252c] dark:bg-[#141519]',
         className
       )}
     >
-      <table className="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800">
-        <thead className="bg-slate-50 dark:bg-slate-900/70">
+      <table className="min-w-full divide-y divide-zinc-200/80 text-left text-sm dark:divide-[#23252c]">
+        <thead className="bg-zinc-50/90 dark:bg-[#111215]">
           <tr>
             {columns.map((col) => (
               <th
                 key={col.key}
                 className={cn(
-                  'px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400',
+                  'px-3.5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400',
                   col.className
                 )}
               >
@@ -93,13 +97,13 @@ export function Table<T>({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800/80 dark:bg-[#111a2e]">
+        <tbody className="divide-y divide-zinc-100 bg-white dark:divide-[#23252c]/80 dark:bg-[#141519]">
           {data.map((row) => (
-            <tr key={getRowKey(row)} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+            <tr key={getRowKey(row)} className="transition-colors duration-100 hover:bg-zinc-50/90 dark:hover:bg-[#1b1d22]">
               {columns.map((col) => (
                 <td
                   key={col.key}
-                  className={cn('px-4 py-3 text-slate-700 dark:text-slate-300', col.className)}
+                  className={cn('px-3.5 py-2.5 text-zinc-700 dark:text-zinc-300', col.className)}
                 >
                   {col.render(row)}
                 </td>

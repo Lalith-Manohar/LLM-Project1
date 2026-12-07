@@ -10,6 +10,9 @@ import type {
   WorkspaceId,
 } from '@/types/workspace'
 
+// Central registry of the 4 operational workspaces, 18 core modules (M01–M18),
+// 11 consolidated sidebar tabs, and 4 supporting system capabilities (SYS-01–SYS-04).
+// Sidebar visibility and route guards read directly from these definitions.
 export const WORKSPACES: WorkspaceDefinition[] = [
   {
     id: 'store_manager',
@@ -180,7 +183,7 @@ export const CORE_MODULES: CoreModuleDefinition[] = [
     group: 'Group 5 — Business Operations',
     description: 'Internal warehouse pick lists, split shipments, packing slips, and routing labels.',
     visibleIn: ['store_manager', 'inventory_staff', 'finance_staff'],
-    status: 'partial',
+    status: 'completed',
   },
 ]
 

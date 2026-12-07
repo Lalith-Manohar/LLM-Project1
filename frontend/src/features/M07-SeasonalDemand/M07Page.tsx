@@ -50,6 +50,8 @@ function heatCellBg(avgDaily: number, maxAvg: number): string {
   return 'bg-indigo-50 text-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-200'
 }
 
+// M07 Seasonal Demand Calendar: shows weekday patterns, monthly demand heatmaps, and
+// period-over-period comparisons across separated UCI historical (GBP) and live (INR) data.
 export function M07Page() {
   const { activeWorkspace } = useWorkspace()
   const [searchParams] = useSearchParams()

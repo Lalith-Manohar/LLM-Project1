@@ -14,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 import sys
 import time
@@ -38,15 +39,36 @@ from app.services.customer_service import WALK_IN_GUEST_REF, ensure_guest_custom
 from app.services.demo_user_service import demo_user_service
 
 
-def verify_target_database(session: Session) -> str:
-    """Verify and return the active database name (SQLite or MySQL)."""
+ALLOW_PROTECTED_DEMO_INIT_ENV_VAR = "NEXORA_ALLOW_PROTECTED_DEMO_INIT"
+PROTECTED_DEMO_INIT_DATABASES = frozenset({"nexora_db"})
+
+
+def verify_target_database(
+    session: Session,
+    *,
+    allow_protected: Optional[bool] = None,
+) -> str:
+    """Verify and return the active database name, refusing protected DBs by default."""
     dialect = session.bind.dialect.name if session.bind is not None else "unknown"
     if dialect == "sqlite":
         return "sqlite"
     db_name = session.execute(text("SELECT DATABASE()")).scalar_one_or_none()
     if not db_name or not str(db_name).strip():
         raise RuntimeError("Refusing to run demo_init: SELECT DATABASE() returned no active database.")
-    return str(db_name).strip()
+    cleaned = str(db_name).strip()
+    if cleaned.lower() in PROTECTED_DEMO_INIT_DATABASES:
+        opted_in = (
+            os.getenv(ALLOW_PROTECTED_DEMO_INIT_ENV_VAR) == "1"
+            if allow_protected is None
+            else allow_protected
+        )
+        if not opted_in:
+            raise RuntimeError(
+                f"Refusing to run demo_init against protected database '{cleaned}'. "
+                f"Set {ALLOW_PROTECTED_DEMO_INIT_ENV_VAR}=1 (or pass allow_protected=True) "
+                "to explicitly permit demo initialization against it."
+            )
+    return cleaned
 
 
 def _seed_system_bootstrap(session: Session, *, dry_run: bool = False) -> SeedResult:
@@ -98,11 +120,12 @@ def run_demo_init(
     dry_run: bool = False,
     with_intelligence: bool = False,
     uci_csv_path: Optional[Path] = None,
+    allow_protected: Optional[bool] = None,
 ) -> List[SeedResult]:
     """Run standard NEXORA demo initialization in dependency order."""
     factory = session_factory or get_session_factory()
     with factory() as probe:
-        target_db = verify_target_database(probe)
+        target_db = verify_target_database(probe, allow_protected=allow_protected)
     print(f"[demo_init] Target database: {target_db} (dry_run={dry_run}, with_intelligence={with_intelligence})")
 
     steps: List[Callable[[Session], SeedResult]] = [
@@ -148,8 +171,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         action="store_true",
         help="Also run optional Stage B3 intelligence seeds (M12, M08, M14).",
     )
+    parser.add_argument(
+        "--allow-protected-db",
+        action="store_true",
+        default=None,
+        help=f"Explicitly allow running against a protected DB (or set {ALLOW_PROTECTED_DEMO_INIT_ENV_VAR}=1).",
+    )
     args = parser.parse_args(argv)
-    results = run_demo_init(dry_run=args.dry_run, with_intelligence=args.with_intelligence)
+    results = run_demo_init(
+        dry_run=args.dry_run,
+        with_intelligence=args.with_intelligence,
+        allow_protected=True if args.allow_protected_db else None,
+    )
     return 1 if any(r.conflicts for r in results) else 0
 
 

@@ -36,6 +36,8 @@ const WORKSPACE_M06_SCOPE: Record<string, string> = {
     'Scoped Operational View: Gross vs. Net revenue reconciliation, returns/cancellations & country splits.',
 }
 
+// M06 Business Intelligence: displays executive KPIs, time-series trajectories, country
+// breakdowns, period comparisons, and SKU velocity rankings with GBP vs INR kept separate.
 export function BusinessIntelligenceView() {
   const { activeWorkspace } = useWorkspace()
   const [searchParams] = useSearchParams()
@@ -296,14 +298,14 @@ export function BusinessIntelligenceView() {
             </span>
           </div>
 
-          <form onSubmit={handleApplyFilters} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            <div className="space-y-1">
-              <label htmlFor="m06-source" className="text-xs font-medium text-muted-foreground">
+          <form onSubmit={handleApplyFilters} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-12">
+            <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
+              <label htmlFor="m06-source" className="block text-xs font-medium tracking-wide text-zinc-700 dark:text-zinc-300">
                 Data Source View
               </label>
               <select
                 id="m06-source"
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+                className="flex h-9 w-full rounded-md border border-zinc-300/90 bg-white px-3 py-1.5 text-sm text-zinc-900 shadow-card transition-colors hover:border-zinc-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-[#2c2f38] dark:bg-[#111215] dark:text-zinc-100"
                 value={sourceOrigin}
                 onChange={(e) => {
                   setSourceOrigin(e.target.value as SourceOriginFilter)
@@ -316,8 +318,8 @@ export function BusinessIntelligenceView() {
               </select>
             </div>
 
-            <div className="space-y-1">
-              <label htmlFor="m06-start-date" className="text-xs font-medium text-muted-foreground">
+            <div className="space-y-1.5 lg:col-span-2">
+              <label htmlFor="m06-start-date" className="block text-xs font-medium tracking-wide text-zinc-700 dark:text-zinc-300">
                 Start Date
               </label>
               <Input
@@ -328,8 +330,8 @@ export function BusinessIntelligenceView() {
               />
             </div>
 
-            <div className="space-y-1">
-              <label htmlFor="m06-end-date" className="text-xs font-medium text-muted-foreground">
+            <div className="space-y-1.5 lg:col-span-2">
+              <label htmlFor="m06-end-date" className="block text-xs font-medium tracking-wide text-zinc-700 dark:text-zinc-300">
                 End Date
               </label>
               <Input
@@ -340,8 +342,8 @@ export function BusinessIntelligenceView() {
               />
             </div>
 
-            <div className="space-y-1">
-              <label htmlFor="m06-country" className="text-xs font-medium text-muted-foreground">
+            <div className="space-y-1.5 lg:col-span-2">
+              <label htmlFor="m06-country" className="block text-xs font-medium tracking-wide text-zinc-700 dark:text-zinc-300">
                 Country
               </label>
               <Input
@@ -353,8 +355,8 @@ export function BusinessIntelligenceView() {
               />
             </div>
 
-            <div className="space-y-1">
-              <label htmlFor="m06-sku" className="text-xs font-medium text-muted-foreground">
+            <div className="space-y-1.5 lg:col-span-2">
+              <label htmlFor="m06-sku" className="block text-xs font-medium tracking-wide text-zinc-700 dark:text-zinc-300">
                 Product SKU
               </label>
               <Input
@@ -366,7 +368,7 @@ export function BusinessIntelligenceView() {
               />
             </div>
 
-            <div className="flex items-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 sm:col-span-2 lg:col-span-12">
               <Button type="submit" size="sm" disabled={isLoading}>
                 Apply Filters
               </Button>

@@ -1,4 +1,8 @@
-"""Foundation ORM model registry for SQLAlchemy and Alembic metadata discovery."""
+"""Foundation ORM model registry for SQLAlchemy and Alembic metadata discovery.
+
+Imports all table models across catalog, inventory, orders, shipping, finance, ML,
+monitoring, and audit so Alembic migrations (`0001` -> `0008_demo_users`) see the full schema.
+"""
 
 from app.db.base import Base
 from app.models.audit import AuditLog, AuditOutbox

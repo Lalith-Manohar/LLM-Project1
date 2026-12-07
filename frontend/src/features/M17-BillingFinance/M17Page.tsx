@@ -1,3 +1,5 @@
+// M17 Billing & Finance: manages immutable INR invoices, idempotent payment recording,
+// credit notes, refunds, and financial reconciliation KPIs.
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   Button,

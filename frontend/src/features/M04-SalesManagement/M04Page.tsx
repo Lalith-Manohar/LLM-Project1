@@ -3,6 +3,8 @@ import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { formatM04ApiError, m04Api } from './services/m04Api'
 import type { Sale, SalesSummary } from './types'
 
+// M04 Sales Management: displays sales summaries and transaction lists while keeping
+// live operational INR sales strictly separated from historical UCI GBP baseline sales.
 export function M04Page() {
   const { activeWorkspace } = useWorkspace()
   const [sales, setSales] = useState<Sale[]>([])

@@ -1,3 +1,5 @@
+// M16 Return Intelligence: handles return intake (excess_stock restock vs defective/damaged
+// write-offs), over-return cap enforcement, and return reason analytics.
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   Button,

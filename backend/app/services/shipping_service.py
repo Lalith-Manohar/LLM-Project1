@@ -1,4 +1,10 @@
-"""M18 Shipping & Delivery service (DDR-05, EXCL-02, Tier 1 DDR-10 audit)."""
+"""M18 Shipping & Delivery service (DDR-05, EXCL-02, Tier 1 DDR-10 audit).
+
+Concurrency & Integrity Invariants:
+- Split shipments lock order/fulfillment rows (`with_for_update()`) inside an atomic transaction
+  so concurrent sessions cannot collectively oversell fulfilled quantities.
+- Tier 1 `M18_SHIPPING` audit failures roll back shipment creation atomically.
+"""
 
 from collections import defaultdict
 from datetime import datetime, timezone

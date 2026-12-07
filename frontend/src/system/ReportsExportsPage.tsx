@@ -26,6 +26,8 @@ function formatCell(value: unknown): string {
   return String(value)
 }
 
+// SYS-04 Reports & Export: previews paginated domain reports (enforcing workspace 403
+// boundaries on the server) and triggers formula-safe CSV, JSON, or print exports.
 export function ReportsExportsPage() {
   const { activeWorkspace } = useWorkspace()
 

@@ -1,4 +1,8 @@
-"""M05 Order Fulfillment & Section 6.2b Compensating Reversal service."""
+"""M05 Order Fulfillment & Section 6.2b Compensating Reversal service.
+
+Reserves stock on order confirmation, deducts physical stock only on actual fulfilled
+batches, and reverses unshipped batches atomically under Tier 1 audit logging.
+"""
 
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP

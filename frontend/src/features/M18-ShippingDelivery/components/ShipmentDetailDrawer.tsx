@@ -101,11 +101,11 @@ export function ShipmentDetailDrawer({
   const canCancel = shipment.shipping_status === 'pending' || shipment.shipping_status === 'packed'
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
+    <div className="nx-fade-in space-y-5 rounded-lg border border-zinc-200/90 bg-white p-5 shadow-card dark:border-[#23252c] dark:bg-[#141519]">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-200/80 pb-3 dark:border-[#23252c]">
         <div>
           <div className="flex items-center gap-2">
-            <h3 className="text-lg font-semibold text-slate-900">{shipment.shipment_number}</h3>
+            <h3 className="text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{shipment.shipment_number}</h3>
             <StatusBadge variant={STATUS_BADGE[shipment.shipping_status]}>
               {shipment.shipping_status.toUpperCase()}
             </StatusBadge>

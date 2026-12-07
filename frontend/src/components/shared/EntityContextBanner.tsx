@@ -98,7 +98,7 @@ export function EntityContextBanner({ context, activeModule }: EntityContextBann
   }
 
   return (
-    <div className="space-y-2 rounded-md border border-blue-200 bg-blue-50/70 px-3 py-2.5 text-xs dark:border-blue-900/60 dark:bg-blue-950/30">
+    <div className="space-y-2 rounded-lg border border-indigo-200/90 border-l-4 border-l-indigo-600 bg-indigo-50/50 px-3.5 py-2.5 text-xs shadow-card dark:border-indigo-500/30 dark:border-l-indigo-400 dark:bg-indigo-950/20">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge variant="info">
@@ -110,7 +110,7 @@ export function EntityContextBanner({ context, activeModule }: EntityContextBann
             </StatusBadge>
           )}
           {isPlaceholder ? (
-            <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
+            <span className="inline-flex items-center gap-1 text-zinc-600 dark:text-zinc-300">
               <Info className="h-3.5 w-3.5" />
               Placeholder module — contextual preview API is not yet implemented.
             </span>
@@ -119,7 +119,7 @@ export function EntityContextBanner({ context, activeModule }: EntityContextBann
               type="button"
               onClick={() => void handleLoadPreview()}
               disabled={loading}
-              className="rounded border border-blue-300 bg-white px-2 py-0.5 font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-700 dark:bg-slate-900 dark:text-blue-300"
+              className="rounded-md border border-indigo-300/90 bg-white px-2.5 py-1 font-medium text-indigo-700 shadow-card transition-colors hover:bg-indigo-50 disabled:opacity-50 dark:border-indigo-500/40 dark:bg-[#141519] dark:text-indigo-300 dark:hover:bg-[#1b1d22]"
             >
               {loading ? 'Loading...' : 'Load Context Details'}
             </button>
@@ -135,7 +135,7 @@ export function EntityContextBanner({ context, activeModule }: EntityContextBann
           <button
             type="button"
             onClick={handleClearContext}
-            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-300/90 bg-white px-2.5 py-1 font-medium text-zinc-700 shadow-card transition-colors hover:bg-zinc-50 dark:border-[#2c2f38] dark:bg-[#141519] dark:text-zinc-200 dark:hover:bg-[#1b1d22]"
           >
             <X className="h-3.5 w-3.5" />
             <span>Clear Context</span>
@@ -143,7 +143,7 @@ export function EntityContextBanner({ context, activeModule }: EntityContextBann
           <button
             type="button"
             onClick={handleReturn}
-            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-300/90 bg-white px-2.5 py-1 font-medium text-zinc-700 shadow-card transition-colors hover:bg-zinc-50 dark:border-[#2c2f38] dark:bg-[#141519] dark:text-zinc-200 dark:hover:bg-[#1b1d22]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Return to previous workflow</span>

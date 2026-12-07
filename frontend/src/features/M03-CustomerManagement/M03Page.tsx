@@ -5,6 +5,8 @@ import { CustomerFormModal } from './components/CustomerFormModal'
 import { formatM03ApiError, m03Api } from './services/m03Api'
 import type { Customer, CustomerCreatePayload, CustomerUpdatePayload } from './types'
 
+// M03 Customer Management: handles manual customer creation/editing, active status,
+// and detail inspection (CustomerDetailDrawer) without scraping UCI addresses.
 export function M03Page() {
   const { activeWorkspace } = useWorkspace()
   const [customers, setCustomers] = useState<Customer[]>([])

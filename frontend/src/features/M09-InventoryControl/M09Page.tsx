@@ -42,6 +42,8 @@ const STATUS_BADGE_MAP: Record<StockStatus, { label: string; variant: 'success' 
   inactive: { label: 'Inactive', variant: 'neutral' },
 }
 
+// M09 Inventory Control: displays the 5 separate stock metrics (Physical, Reserved,
+// Available, Incoming, Projected Available) and product detail panels via /api/v1/inventory.
 export function M09Page() {
   const { activeWorkspace } = useWorkspace()
   const [searchParams] = useSearchParams()

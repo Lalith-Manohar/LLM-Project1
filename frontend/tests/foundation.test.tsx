@@ -1,3 +1,5 @@
+// Protects the core NEXORA SPA shell: Page 1 workspace selector (no password inputs),
+// sidebar module filtering per role, WorkspaceSwitcher redirects, and shared UI primitives.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -136,9 +138,9 @@ describe('NEXORA Shared Frontend Skeleton', () => {
 
     expect(completedIds).toEqual([
       'M01', 'M02', 'M03', 'M04', 'M05', 'M06', 'M07', 'M08', 'M09',
-      'M10', 'M11', 'M12', 'M13', 'M14', 'M15', 'M16', 'M17',
+      'M10', 'M11', 'M12', 'M13', 'M14', 'M15', 'M16', 'M17', 'M18',
     ])
-    expect(partialIds).toEqual(['M18'])
+    expect(partialIds).toEqual([])
     expect(foundationIds).toEqual([])
     expect(placeholderIds).toEqual([])
 
@@ -173,8 +175,8 @@ describe('NEXORA Shared Frontend Skeleton', () => {
     expect(screen.getByText('11 workflows available in this workspace')).toBeInTheDocument()
     expect(screen.getByText('Products')).toBeInTheDocument()
     expect(screen.getByText('Net Sales (INR)')).toBeInTheDocument()
-    expect(screen.getAllByText(/Completed/).length).toBeGreaterThanOrEqual(17)
-    expect(screen.getAllByText(/Partial/).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText(/Completed/).length).toBeGreaterThanOrEqual(18)
+    expect(screen.queryAllByText(/Partial/)).toHaveLength(0)
     expect(screen.queryAllByText(/Planned/)).toHaveLength(0)
   })
 

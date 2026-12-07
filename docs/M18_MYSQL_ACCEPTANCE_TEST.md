@@ -22,7 +22,7 @@
    SELECT VERSION();
    SHOW ENGINES;
    ```
-2. Apply all Alembic migrations (`0001_stage1_foundation` through `0007_shipping`) against the disposable test database:
+2. Apply all Alembic migrations (`0001_stage1_foundation` through `0008_demo_users`) against the disposable test database:
    ```powershell
    cd backend
    $env:DATABASE_URL="mysql+pymysql://<USER>:<PASSWORD>@<HOST>:3306/<TEST_DB>"

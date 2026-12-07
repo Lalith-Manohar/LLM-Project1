@@ -7,6 +7,9 @@ interface AppProvidersProps {
   children: ReactNode
 }
 
+/**
+ * Root React provider composition: Theme (light/dark) -> Workspace/Demo-User provenance -> Router.
+ */
 export function AppProviders({ children }: AppProvidersProps) {
   return (
     <ThemeProvider>

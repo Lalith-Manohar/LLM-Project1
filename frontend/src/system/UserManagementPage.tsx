@@ -26,6 +26,8 @@ function formatApiError(err: unknown): string {
   return err instanceof Error ? err.message : 'Demo user operation failed.'
 }
 
+// SYS-01 Demo User Management (Store Manager only): lists, creates, activates/deactivates,
+// and edits demo user profiles backed by /api/v1/demo-users (not real password auth).
 export function UserManagementPage() {
   const { activeWorkspace } = useWorkspace()
   const isStoreManager = activeWorkspace === 'store_manager'

@@ -17,7 +17,7 @@ This document maintains an active registry of known technical issues, architectu
 ### AUDIT-KI-05: Remaining Environment-Dependent & Destructive Backend Tests
 - **Issue ID:** `AUDIT-KI-05`
 - **Module:** Cross-Module QA
-- **Description:** Frontend Vitest (`23/23` files, `86/86` tests), `tsc --noEmit`, and `vite build` pass, and `test_historical_forecast.py` + `test_stage2f_uci_sku_mapping.py` pass (`15 passed, 1 skipped`). Running `pytest` from `backend/` yields `381 passed`, with remaining failures/errors limited to `4` intentionally blocked destructive MySQL tests (`NEXORA_ALLOW_DESTRUCTIVE_MYSQL_TESTS=1`) and `8` environment-dependent tests (`models_task12/` absence, sandbox `localhost:3306` / `/ready` degraded).
+- **Description:** Frontend Vitest (`26/26` files, `96/96` tests), `tsc --noEmit`, and `vite build` pass; `M18` MySQL concurrency (`7/7` in `test_m18_shipping.py`) and fresh-clone MySQL bootstrap (`test_fresh_clone_bootstrap.py`) pass on `nexora_test_db` (`0008_demo_users`) when `NEXORA_ALLOW_DESTRUCTIVE_MYSQL_TESTS=1` and `TEST_DATABASE_URL` / `NEXORA_TEST_MYSQL_URL` are configured. Destructive MySQL tests remain intentionally gated by default.
 - **Status:** Partially Resolved — Environment / Destructive-Guard Items Open
 
 ---
@@ -62,37 +62,36 @@ This document maintains an active registry of known technical issues, architectu
 
 ---
 
-### ISSUE-018: M16 Registry Status Does Not Reflect Implemented Page
+### ISSUE-018: M16 Registry Status Does Not Reflect Implemented Page (Resolved)
 - **Issue ID:** `ISSUE-018`
 - **Module:** `M16` — Return Intelligence
 - **Title:** Registry status does not reflect implemented page
-- **Description:** `M16Page.tsx` implements an operational Return Intelligence page (`M16 — Return Intelligence`), while its entry in `CORE_MODULES` still carries `status: 'placeholder'`. *(Pre-existing inconsistency on `main` `af17c01`, not an M18 regression; does not imply all M16 features are complete.)*
-- **Evidence:**
-  - `frontend/src/features/M16-ReturnIntelligence/M16Page.tsx` (lines 378–395: `PageHeader` `title="M16 — Return Intelligence"`)
-  - `frontend/src/utils/modules.ts` (lines 162–168: `id: 'M16'`, `status: 'placeholder'`)
-  - `frontend/tests/foundation.test.tsx` (line 154: adjusted to recognize M16's implemented heading)
-- **Impact:** Incorrect module-status metadata (`Planned`) in dashboards and module-status reporting.
-- **Severity:** Low
-- **Status:** Open / Known Issue
-- **Resolution:** Requires a separate coordinator-approved registry reconciliation of `modules.ts` and `foundation.test.tsx` (and feature audit before marking complete).
-- **Scope:** Not part of M18 implementation.
+- **Description:** `frontend/src/utils/modules.ts` now marks `M16` as `status: 'completed'`, matching `M16Page.tsx` and `tests/m16-returns.test.tsx`.
+- **Status:** Resolved (`frontend/src/utils/modules.ts`)
 
 ---
 
-### ISSUE-019: M17 Registry Status Does Not Reflect Implemented Page
+### ISSUE-019: M17 Registry Status Does Not Reflect Implemented Page (Resolved)
 - **Issue ID:** `ISSUE-019`
 - **Module:** `M17` — Billing & Finance
 - **Title:** Registry status does not reflect implemented page
-- **Description:** `M17Page.tsx` implements an operational Billing & Finance page (`M17 — Billing & Finance`), while its entry in `CORE_MODULES` still carries `status: 'placeholder'`. *(Pre-existing inconsistency on `main` `af17c01`, not an M18 regression; does not imply all M17 features are complete.)*
-- **Evidence:**
-  - `frontend/src/features/M17-BillingFinance/M17Page.tsx` (lines 479–496: `PageHeader` `title="M17 — Billing & Finance"`)
-  - `frontend/src/utils/modules.ts` (lines 170–176: `id: 'M17'`, `status: 'placeholder'`)
-  - `frontend/tests/foundation.test.tsx` (line 154: adjusted to recognize M17's implemented heading)
-- **Impact:** Incorrect module-status metadata (`Planned`) in dashboards and module-status reporting.
-- **Severity:** Low
-- **Status:** Open / Known Issue
-- **Resolution:** Requires a separate coordinator-approved registry reconciliation of `modules.ts` and `foundation.test.tsx` (and feature audit before marking complete).
-- **Scope:** Not part of M18 implementation.
+- **Description:** `frontend/src/utils/modules.ts` now marks `M17` as `status: 'completed'`, matching `M17Page.tsx` and `tests/m17-finance.test.tsx`.
+- **Status:** Resolved (`frontend/src/utils/modules.ts`)
+
+---
+
+### CLOSEOUT-UI-01: Linear-Inspired UI Redesign, Codebase Guide & Closeout Boundaries (2026-12-07)
+- **Status:** Documented Architectural & Verification Boundaries
+- **Details:**
+  1. **UI Redesign & Codebase Documentation:** Completed Linear-inspired monochromatic + indigo UI redesign across `frontend/src/` (shared components, collapsible rail with `hidden lg:flex` tablet fix, `Ctrl+K` global search trigger, connected 5-cell KPI strip, asymmetric dashboard w/ live SYS-03 alerts, and M06 gradient SVG charts/progress bars) alongside `docs/CODEBASE_GUIDE.md` and plain-English source comments.
+  2. **Destructive MySQL Tests Skipped in Safe Runs:** `test_mysql_fresh_clone_demo_init_and_idempotency` and `test_m18_mysql_concurrent_split_shipment_oversell_prevention` remain skipped unless `NEXORA_ALLOW_DESTRUCTIVE_MYSQL_TESTS=1` and `nexora_test_db` are configured (`demo_init.py` also refuses `nexora_db` unless `NEXORA_ALLOW_PROTECTED_DEMO_INIT=1` or `--allow-protected-db`).
+  3. **Provenance vs. Authentication/RBAC:** `X-NEXORA-Workspace` and `X-NEXORA-Demo-User` provide UI operational workspace context and demo-user provenance only; NEXORA does **not** implement password login, JWT sessions, or production security RBAC.
+  4. **Operational `nexora_db` Read-Only:** Live browser QA against `nexora_db` is restricted to read-only `GET` verification.
+- **Issue ID:** `ISSUE-019`
+- **Module:** `M17` — Billing & Finance
+- **Title:** Registry status does not reflect implemented page
+- **Description:** `frontend/src/utils/modules.ts` now marks `M17` as `status: 'completed'`, matching `M17Page.tsx` and `tests/m17-finance.test.tsx`.
+- **Status:** Resolved (`frontend/src/utils/modules.ts`)
 
 ---
 

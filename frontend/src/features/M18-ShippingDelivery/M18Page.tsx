@@ -1,3 +1,5 @@
+// M18 Shipping & Delivery: manages eligible fulfilled orders, 1:N split shipments
+// (CreateShipmentModal), pick lists, printable packing slips, and ShipmentDetailDrawer.
 import { useEffect, useState } from 'react'
 import {
   Button,

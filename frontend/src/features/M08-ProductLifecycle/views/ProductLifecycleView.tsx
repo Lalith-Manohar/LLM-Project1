@@ -1,3 +1,5 @@
+// M08 Product Lifecycle Intelligence: classifies products from Introduction through Discontinued
+// using stock-code-safe lookup (?by=stock_code) to avoid integer ID vs StockCode collisions.
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Activity, Download, History, Play, RefreshCw } from 'lucide-react'

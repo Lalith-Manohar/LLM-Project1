@@ -35,6 +35,11 @@ export const ENTITY_LABELS: Record<EntityType, string> = {
   purchase_order: 'Purchase Order',
 }
 
+/**
+ * Cross-module entity context registry (`M01`–`M18`).
+ * Filters target destinations by workspace permissions and builds URLs carrying
+ * `entityType`, `entityId`, `sku`, and `returnTo` breadcrumbs.
+ */
 export const ENTITY_DESTINATIONS: Record<EntityType, ContextualDestination[]> = {
   product: [
     { label: 'Catalog & Suppliers (M01)', tabId: 'catalog-suppliers', moduleId: 'M01' },

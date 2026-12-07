@@ -5,7 +5,10 @@ import { setupApi } from '@/features/SetupWizard/setupApi'
 import { DashboardPage } from '@/pages/Dashboard/DashboardPage'
 import { WorkspaceSelectionPage } from '@/pages/WorkspaceSelection/WorkspaceSelectionPage'
 
-/** Strictly two primary application pages: "/" and "/dashboard", plus local "/setup" wizard. */
+/**
+ * Strictly two primary application pages: "/" and "/dashboard" (plus consolidated tabs `/dashboard/tab/:tabId`),
+ * along with the local "/setup" wizard when MySQL initialization is required.
+ */
 export function AppRouter() {
   const [needsSetup, setNeedsSetup] = useState(false)
 

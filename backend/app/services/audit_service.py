@@ -1,4 +1,9 @@
-"""SYS-02 AuditService (Tier 1 fail-closed & Tier 2 outbox) and OutboxWorker (Stage B1.6)."""
+"""SYS-02 AuditService (Tier 1 fail-closed & Tier 2 outbox) and OutboxWorker (Stage B1.6).
+
+Invariants:
+- Tier 1 writes commit atomically inside the caller's business transaction (fail-closed).
+- Tier 2 events enqueue into `audit_outbox` for retryable background delivery without blocking reads/non-critical writes.
+"""
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone

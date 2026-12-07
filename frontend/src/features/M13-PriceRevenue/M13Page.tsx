@@ -1,3 +1,5 @@
+// M13 Price & Revenue Intelligence: provides read-only price-quantity correlation,
+// distribution bands, and revenue contribution analytics without automated price markdowns.
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, BarChart3, Info, RefreshCw, TrendingUp } from 'lucide-react'
 import { ApiError } from '@/services/api/client'

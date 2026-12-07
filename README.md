@@ -53,6 +53,7 @@ $env:DB_PASSWORD = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString '
 .\.venv\Scripts\python.exe -m app.seeds.demo_init --dry-run
 
 # Standard operational demo (4 demo users, guest customer, 12 priced showcase SKUs, inventory, suppliers, customers, POs, orders, operational sales, invoices, shipments)
+# Protected `nexora_db` requires explicit opt-in ($env:NEXORA_ALLOW_PROTECTED_DEMO_INIT="1" or --allow-protected-db):
 .\.venv\Scripts\python.exe -m app.seeds.demo_init
 
 # Optional: also run Stage B3 intelligence seeds (M12 forecasts, M08 lifecycle, M14 planner validation)
@@ -113,7 +114,17 @@ npm run build
 
 ---
 
+## Architecture & Developer Orientation
+
+- **Frontend (`frontend/`):** React 18 + TypeScript + Vite 6 + Tailwind CSS (`Inter` & `JetBrains Mono` typography, `--nx-*` light/dark surfaces, indigo primary accent). Strictly two primary routes (`/` Workspace Selection and `/dashboard` Unified Dashboard) plus `/setup`.
+- **Backend (`backend/`):** Python FastAPI + Pydantic v2 + SQLAlchemy 2.x + Alembic (`0001_stage1_foundation` → `0008_demo_users`, 45 InnoDB tables), Tier 1/Tier 2 audit outbox, and `X-NEXORA-Demo-User`/`X-NEXORA-Workspace` provenance.
+- **ML Engine (`backend/ml/`):** 4 pre-trained `.joblib` demand forecasting models (`7/15/30/90`d), leakage-free UCI CSV pipeline, and read-only PIT price cache (`pit_sku_price_history.json`).
+- **Start Here:** See **[Codebase Guide](docs/CODEBASE_GUIDE.md)** for the full directory map, architectural invariants, and **M01–M18 / SYS-01–SYS-04** navigation table.
+
+---
+
 ## Key Documentation
+- **[Codebase Guide](docs/CODEBASE_GUIDE.md)** — Developer navigation guide & complete M01–M18 / SYS-01–SYS-04 module map.
 - **[Developer Integration Guide](docs/DEVELOPER_INTEGRATION_GUIDE.md)** — Onboarding, shared DB architecture, M03 integration guide, and module rules.
 - **[Database Schema](docs/DATABASE_SCHEMA.md)** — Canonical MySQL 8 schema & transaction invariants.
 - **[API Documentation](docs/API_DOCUMENTATION.md)** — REST endpoint contracts.
