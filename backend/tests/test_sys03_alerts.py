@@ -261,7 +261,10 @@ def test_resolved_alert_allows_recreation_while_active_suppresses_duplicates(
     assert s2.json()["alerts_suppressed_count"] == 1
 
     # Resolve the alert via SYS-03
-    alerts = client.get("/api/v1/alerts", headers={"X-NEXORA-Workspace": "Store Manager (Admin)"}).json()["items"]
+    alerts = client.get(
+        "/api/v1/alerts?source_module=anomaly_detection",
+        headers={"X-NEXORA-Workspace": "Store Manager (Admin)"},
+    ).json()["items"]
     alert_id = alerts[0]["id"]
     r_res = client.patch(
         f"/api/v1/alerts/{alert_id}/resolve",
@@ -273,3 +276,134 @@ def test_resolved_alert_allows_recreation_while_active_suppresses_duplicates(
     s3 = client.post("/api/v1/intelligence/anomalies/scan", json={"scan_date": scan_day.isoformat()})
     assert s3.status_code == 200
     assert s3.json()["alerts_created_count"] == 1
+
+
+def test_background_monitoring_cycle_m09_m11_dedup_recreation_and_isolation(
+    client: TestClient, m15_session_factory: sessionmaker
+) -> None:
+    from unittest.mock import patch
+    from app.models.purchase_order import PurchaseOrder
+    from app.models.supplier import Supplier
+    from app.services.alert_service import alert_service
+
+    with m15_session_factory() as db:
+        p_out = Product(stock_code="SYS03-OUT", description="Out Of Stock Item", is_active=True)
+        p_low = Product(stock_code="SYS03-LOW", description="Low Stock Item", is_active=True)
+        sup = Supplier(supplier_name="Alert Vendor", lead_time_days=5, is_active=True)
+        db.add_all([p_out, p_low, sup])
+        db.flush()
+        db.add_all([
+            Inventory(
+                product_id=p_out.id,
+                current_quantity=Decimal("0.0000"),
+                reserved_quantity=Decimal("0.0000"),
+                minimum_stock=Decimal("5.0000"),
+            ),
+            Inventory(
+                product_id=p_low.id,
+                current_quantity=Decimal("3.0000"),
+                reserved_quantity=Decimal("0.0000"),
+                minimum_stock=Decimal("5.0000"),
+            ),
+            PurchaseOrder(
+                po_number="PO-OVERDUE-1",
+                supplier_id=sup.id,
+                order_status="approved",
+                order_date=date(2026, 1, 1),
+                expected_delivery_date=date(2026, 1, 5),
+                total_cost=Decimal("100.00"),
+            ),
+            PurchaseOrder(
+                po_number="PO-ESC-1",
+                supplier_id=sup.id,
+                order_status="submitted",
+                order_date=date(2026, 1, 10),
+                escalation_required=True,
+                escalation_reason="Above Tier 1 limit",
+                total_cost=Decimal("50000.00"),
+            ),
+        ])
+        db.commit()
+
+    # 1. Background monitoring cycle creates M09 (2) and M11 (2) alerts
+    with m15_session_factory() as db:
+        c1 = alert_service.run_monitoring_cycle(db)
+        assert c1 == {"inventory_created": 2, "procurement_created": 2}
+
+        # 2. Repeated cycle suppresses duplicates
+        c2 = alert_service.run_monitoring_cycle(db)
+        assert c2 == {"inventory_created": 0, "procurement_created": 0}
+
+    # 3. GET /api/v1/alerts returns persisted alerts WITHOUT calling evaluate_inventory_alerts
+    with patch.object(alert_service, "evaluate_inventory_alerts", wraps=alert_service.evaluate_inventory_alerts) as spy_inv:
+        r_inv = client.get("/api/v1/alerts", headers={"X-NEXORA-Workspace": "Inventory Staff"})
+        assert r_inv.status_code == 200
+        assert spy_inv.call_count == 0
+        assert r_inv.json()["total"] == 2  # inventory_staff sees M09 only, not M11 procurement
+
+    r_pm = client.get("/api/v1/alerts", headers={"X-NEXORA-Workspace": "Purchase Manager"})
+    assert r_pm.status_code == 200
+    assert r_pm.json()["total"] == 2  # purchase_manager sees M11 procurement alerts
+
+    r_fin = client.get("/api/v1/alerts", headers={"X-NEXORA-Workspace": "Finance Staff"})
+    assert r_fin.status_code == 200
+    assert r_fin.json()["total"] == 0  # finance_staff sees neither M09 nor M11
+
+    r_sm = client.get("/api/v1/alerts", headers={"X-NEXORA-Workspace": "Store Manager (Admin)"})
+    assert r_sm.status_code == 200
+    assert r_sm.json()["total"] == 4
+    by_type = {item["alert_type"]: item for item in r_sm.json()["items"]}
+    assert by_type["out_of_stock"]["severity"] == "CRITICAL"
+    assert by_type["low_stock"]["severity"] == "WARNING"
+    assert by_type["overdue_po"]["severity"] == "ELEVATED"
+    assert by_type["po_escalation_required"]["severity"] == "WARNING"
+
+    # 4. Resolving an alert allows the next monitoring cycle to recreate it if condition persists
+    out_id = by_type["out_of_stock"]["id"]
+    assert (
+        client.patch(
+            f"/api/v1/alerts/{out_id}/resolve",
+            headers={"X-NEXORA-Workspace": "Store Manager (Admin)"},
+        ).status_code
+        == 200
+    )
+    with m15_session_factory() as db:
+        c3 = alert_service.run_monitoring_cycle(db)
+        assert c3 == {"inventory_created": 1, "procurement_created": 0}
+
+
+def test_background_alert_monitor_lifespan_and_cycle_failure_resilience() -> None:
+    import asyncio
+    from unittest.mock import patch
+    import app.main as main_mod
+
+    # 1. Lifespan starts and stops _alert_monitor_task cleanly
+    with patch.object(main_mod, "_execute_alert_monitoring_cycle", return_value={"inventory_created": 0, "procurement_created": 0}):
+        with TestClient(app) as c:
+            assert main_mod._alert_monitor_task is not None
+            assert not main_mod._alert_monitor_task.done()
+            assert c.get("/health").status_code == 200
+        assert main_mod._alert_monitor_task is None
+
+    # 2. A failed cycle logs a warning and continues running subsequent cycles
+    calls = 0
+
+    def flaky_cycle():
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("transient db error")
+        return {"inventory_created": 1, "procurement_created": 0}
+
+    async def _run_two_cycles():
+        stop_ev = asyncio.Event()
+        with patch.object(main_mod, "_execute_alert_monitoring_cycle", side_effect=flaky_cycle):
+            task = asyncio.create_task(
+                main_mod._run_alert_monitor_loop(stop_ev, interval_seconds=1, initial_delay_seconds=0)
+            )
+            await asyncio.sleep(1.3)
+            stop_ev.set()
+            await asyncio.wait_for(task, timeout=3.0)
+
+    asyncio.run(_run_two_cycles())
+    assert calls >= 2

@@ -2,6 +2,7 @@
 FastAPI Application Entry Point
 """
 
+import asyncio
 from contextlib import asynccontextmanager
 import logging
 import threading
@@ -13,6 +14,7 @@ from app.core.config import settings
 from app.api.routes import api_router
 from app.db.session import get_session_factory
 from app.schemas.forecast import ReadinessResponse, ComponentReadiness
+from app.services.alert_service import alert_service
 from app.services.audit_service import outbox_worker
 from app.services.prediction_service import prediction_service
 from app.services.historical_data_service import historical_data_service
@@ -23,6 +25,49 @@ logger = logging.getLogger(__name__)
 _outbox_thread_lock = threading.Lock()
 _outbox_thread: threading.Thread | None = None
 _outbox_stop_event: threading.Event | None = None
+_alert_monitor_task: asyncio.Task[None] | None = None
+_alert_monitor_stop_event: asyncio.Event | None = None
+
+
+def _execute_alert_monitoring_cycle() -> dict[str, int]:
+    """Run one synchronous SYS-03 monitoring cycle using an isolated DB session."""
+    session_factory = get_session_factory()
+    with session_factory() as db:
+        return alert_service.run_monitoring_cycle(db)
+
+
+async def _run_alert_monitor_loop(
+    stop_event: asyncio.Event,
+    interval_seconds: int,
+    initial_delay_seconds: int | None = None,
+) -> None:
+    """Async periodic SYS-03 alert monitoring loop (single-process Uvicorn setup)."""
+    interval = max(1, int(interval_seconds))
+    initial_delay = min(5, interval) if initial_delay_seconds is None else max(0, int(initial_delay_seconds))
+    logger.info("[SYS-03 Alert Monitor] Started (interval=%ss)", interval)
+    try:
+        if initial_delay > 0:
+            try:
+                await asyncio.wait_for(stop_event.wait(), timeout=initial_delay)
+                return
+            except asyncio.TimeoutError:
+                pass
+        while not stop_event.is_set():
+            try:
+                counts = await asyncio.to_thread(_execute_alert_monitoring_cycle)
+                logger.info(
+                    "[SYS-03 Alert Monitor] Cycle completed: inventory_created=%s, procurement_created=%s",
+                    counts["inventory_created"],
+                    counts["procurement_created"],
+                )
+            except Exception as exc:
+                logger.warning("[SYS-03 Alert Monitor] Cycle failed: %s", exc)
+            try:
+                await asyncio.wait_for(stop_event.wait(), timeout=interval)
+            except asyncio.TimeoutError:
+                continue
+    finally:
+        logger.info("[SYS-03 Alert Monitor] Stopped cleanly.")
 
 
 def _run_outbox_worker_loop(stop_event: threading.Event) -> None:
@@ -86,7 +131,25 @@ async def lifespan(app: FastAPI):
             )
             _outbox_thread.start()
 
+    # 6. Start single-process SYS-03 background smart alert monitoring task
+    global _alert_monitor_task, _alert_monitor_stop_event
+    if _alert_monitor_task is None or _alert_monitor_task.done():
+        _alert_monitor_stop_event = asyncio.Event()
+        _alert_monitor_task = asyncio.create_task(
+            _run_alert_monitor_loop(_alert_monitor_stop_event, settings.ALERT_MONITOR_INTERVAL_SECONDS),
+            name="nexora-sys03-alert-monitor",
+        )
+
     yield
+    if _alert_monitor_stop_event is not None:
+        _alert_monitor_stop_event.set()
+    if _alert_monitor_task is not None and not _alert_monitor_task.done():
+        try:
+            await asyncio.wait_for(_alert_monitor_task, timeout=3.0)
+        except asyncio.TimeoutError:
+            _alert_monitor_task.cancel()
+    _alert_monitor_task = None
+    _alert_monitor_stop_event = None
     with _outbox_thread_lock:
         if _outbox_stop_event is not None:
             _outbox_stop_event.set()

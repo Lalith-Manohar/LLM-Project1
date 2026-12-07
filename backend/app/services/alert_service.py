@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from decimal import Decimal
+from datetime import date, datetime, timezone
 from typing import Dict, Optional, Tuple
 import uuid
 
 from sqlalchemy import case, func, select, update
 from sqlalchemy.orm import Session
 
+from app.models.inventory import Inventory
 from app.models.monitoring import Alert
 from app.models.product import Product
+from app.models.purchase_order import PurchaseOrder
 from app.schemas.alert import AlertResponse, PaginatedAlertResponse
 from app.services.contracts import AuditEventPayload, AuditServiceProtocol
 
@@ -93,6 +96,169 @@ def _to_response(
 
 class AlertService:
     """Service implementing SYS-03 Smart Alerts listing, acknowledgement, and resolution."""
+
+    def evaluate_inventory_alerts(self, db: Session) -> int:
+        """Evaluate active M09 inventory thresholds and emit deduplicated SYS-03 alerts."""
+        rows = db.execute(
+            select(
+                Product.id,
+                Product.stock_code,
+                Product.description,
+                Inventory.current_quantity,
+                Inventory.reserved_quantity,
+                Inventory.minimum_stock,
+            )
+            .join(Inventory, Inventory.product_id == Product.id)
+            .where(
+                Product.is_active.is_(True),
+                (Inventory.current_quantity - Inventory.reserved_quantity) <= Inventory.minimum_stock,
+            )
+        ).all()
+        if not rows:
+            return 0
+
+        existing_keys = set(
+            db.execute(
+                select(Alert.dedup_key).where(
+                    Alert.source_module == "inventory_control",
+                    Alert.alert_status.in_(("active", "acknowledged")),
+                )
+            )
+            .scalars()
+            .all()
+        )
+
+        created = 0
+        for row in rows:
+            available = Decimal(row.current_quantity) - Decimal(row.reserved_quantity)
+            min_stock = Decimal(row.minimum_stock)
+            if available <= Decimal("0"):
+                alert_type = "out_of_stock"
+                severity = "CRITICAL"
+                dedup_key = f"inventory_control:stockout:{row.id}"
+                title = f"Out of stock: {row.stock_code}"
+                message = (
+                    f"{row.description} ({row.stock_code}) has {available} available "
+                    f"(minimum threshold: {min_stock})."
+                )
+            else:
+                alert_type = "low_stock"
+                severity = "WARNING"
+                dedup_key = f"inventory_control:low_stock:{row.id}"
+                title = f"Low stock: {row.stock_code}"
+                message = (
+                    f"{row.description} ({row.stock_code}) has {available} available "
+                    f"at or below minimum threshold ({min_stock})."
+                )
+
+            if dedup_key in existing_keys:
+                continue
+
+            db.add(
+                Alert(
+                    product_id=row.id,
+                    source_module="inventory_control",
+                    alert_type=alert_type,
+                    severity=severity,
+                    dedup_key=dedup_key,
+                    title=title[:200],
+                    message=message,
+                    alert_status="active",
+                    created_source="SYSTEM",
+                )
+            )
+            existing_keys.add(dedup_key)
+            created += 1
+
+        if created > 0:
+            db.commit()
+        return created
+
+    def evaluate_procurement_alerts(self, db: Session, *, today: Optional[date] = None) -> int:
+        """Evaluate M11 overdue approved/partial POs and escalation-required submitted POs."""
+        ref_date = today or date.today()
+        overdue_pos = db.execute(
+            select(PurchaseOrder).where(
+                PurchaseOrder.order_status.in_(("approved", "partially_received")),
+                PurchaseOrder.expected_delivery_date.is_not(None),
+                PurchaseOrder.expected_delivery_date < ref_date,
+            )
+        ).scalars().all()
+        escalation_pos = db.execute(
+            select(PurchaseOrder).where(
+                PurchaseOrder.order_status == "submitted",
+                PurchaseOrder.escalation_required.is_(True),
+            )
+        ).scalars().all()
+
+        if not overdue_pos and not escalation_pos:
+            return 0
+
+        existing_keys = set(
+            db.execute(
+                select(Alert.dedup_key).where(
+                    Alert.source_module == "procurement",
+                    Alert.alert_status.in_(("active", "acknowledged")),
+                )
+            )
+            .scalars()
+            .all()
+        )
+
+        created = 0
+        for po in overdue_pos:
+            dedup_key = f"procurement:overdue_po:{po.id}"
+            if dedup_key in existing_keys:
+                continue
+            db.add(
+                Alert(
+                    purchase_order_id=po.id,
+                    source_module="procurement",
+                    alert_type="overdue_po",
+                    severity="ELEVATED",
+                    dedup_key=dedup_key,
+                    title=f"Overdue PO: {po.po_number}"[:200],
+                    message=(
+                        f"Purchase order {po.po_number} ({po.order_status}) passed expected delivery "
+                        f"date {po.expected_delivery_date}."
+                    ),
+                    alert_status="active",
+                    created_source="SYSTEM",
+                )
+            )
+            existing_keys.add(dedup_key)
+            created += 1
+
+        for po in escalation_pos:
+            dedup_key = f"procurement:escalation:{po.id}"
+            if dedup_key in existing_keys:
+                continue
+            reason = po.escalation_reason or "Store Manager escalation approval required."
+            db.add(
+                Alert(
+                    purchase_order_id=po.id,
+                    source_module="procurement",
+                    alert_type="po_escalation_required",
+                    severity="WARNING",
+                    dedup_key=dedup_key,
+                    title=f"PO escalation required: {po.po_number}"[:200],
+                    message=f"Submitted PO {po.po_number} requires Store Manager review: {reason}",
+                    alert_status="active",
+                    created_source="SYSTEM",
+                )
+            )
+            existing_keys.add(dedup_key)
+            created += 1
+
+        if created > 0:
+            db.commit()
+        return created
+
+    def run_monitoring_cycle(self, db: Session) -> Dict[str, int]:
+        """Run one periodic SYS-03 monitoring cycle across M09 and M11."""
+        inv_created = self.evaluate_inventory_alerts(db)
+        po_created = self.evaluate_procurement_alerts(db)
+        return {"inventory_created": inv_created, "procurement_created": po_created}
 
     def list_alerts(
         self,

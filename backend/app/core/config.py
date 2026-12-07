@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     # In-process dev outbox worker is strictly disabled by default; production uses CLI worker.
     ENABLE_DEV_OUTBOX_WORKER: bool = False
 
+    # SYS-03 background smart alert monitoring interval (single-process Uvicorn setup).
+    ALERT_MONITOR_INTERVAL_SECONDS: int = 120
+
     def get_database_url(self) -> URL:
         """Build a PyMySQL utf8mb4 connection URL safely without exposing credentials in logs."""
         return URL.create(
