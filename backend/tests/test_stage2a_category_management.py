@@ -19,6 +19,7 @@ from app.services.category_service import (
     category_service,
 )
 from app.services.contracts import AuditEventPayload
+from tests.demo_user_helpers import LegacyAuthorizedTestClient, ensure_demo_users
 
 
 class FakeTier2AuditService:
@@ -102,6 +103,7 @@ def sqlite_session_factory():
             )
         )
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    ensure_demo_users(factory)
     try:
         yield factory
     finally:
@@ -129,7 +131,7 @@ def api_client(sqlite_session_factory):
     app.dependency_overrides[get_audit_service] = missing_sys02
     app.dependency_overrides[get_audit_service] = lambda: fake_audit
     try:
-        yield TestClient(app), fake_audit, sqlite_session_factory
+        yield LegacyAuthorizedTestClient(app), fake_audit, sqlite_session_factory
     finally:
         app.dependency_overrides.clear()
 
@@ -369,7 +371,7 @@ def test_missing_sys02_dependency_returns_503_explicitly(sqlite_session_factory)
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_audit_service] = missing_sys02
     try:
-        client = TestClient(app)
+        client = LegacyAuthorizedTestClient(app)
         resp = client.post("/api/v1/categories", json={"name": "Test503"})
         assert resp.status_code == 503
         assert "SYS-02" in resp.json()["detail"]
@@ -470,14 +472,16 @@ def test_workspace_provenance_preserved_when_omitted_on_updates(api_client):
     upd_with_ws = client.put(
         f"/api/v1/categories/{cat_id}",
         json={"name": "WorkspaceCat Finance", "selected_workspace": "finance_staff"},
+        headers={"X-NEXORA-Workspace": "finance_staff"},
     )
     assert upd_with_ws.status_code == 200
     assert upd_with_ws.json()["selected_workspace"] == "finance_staff"
 
-    # 3. Status change without workspace header -> preserves finance_staff
+    # 3. Status change with finance_staff context -> preserves finance_staff
     status_no_ws = client.patch(
         f"/api/v1/categories/{cat_id}/status",
         json={"is_active": False},
+        headers={"X-NEXORA-Workspace": "finance_staff"},
     )
     assert status_no_ws.status_code == 200
     assert status_no_ws.json()["selected_workspace"] == "finance_staff"

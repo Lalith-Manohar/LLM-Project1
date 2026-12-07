@@ -24,8 +24,10 @@ from fastapi import Header
 from fastapi.testclient import TestClient
 
 from app.core.interfaces import InMemoryAlertPublisher, InMemoryAuditLogger
-from app.core.provenance import RequestProvenance, get_request_provenance, normalize_workspace_header
+from app.core.provenance import RequestProvenance
+from app.db.session import get_db
 from app.main import app
+from tests.demo_user_helpers import LegacyAuthorizedTestClient, make_demo_user_db_override
 from app.repositories.lifecycle_repository import (
     HybridLifecycleRepository,
     ProductLifecycleRecord,
@@ -540,11 +542,11 @@ class TestM08LifecycleEndpoints:
         repo, audit, alerts, _, today = _build_test_fixture()
         monkeypatch.setattr(lifecycle_service, "_repository", repo)
         monkeypatch.setattr(lifecycle_service, "_alerts", alerts)
-        app.dependency_overrides[get_request_provenance] = _synthetic_provenance
+        app.dependency_overrides[get_db] = make_demo_user_db_override()
         try:
-            yield TestClient(app), repo, audit, alerts, today
+            yield LegacyAuthorizedTestClient(app), repo, audit, alerts, today
         finally:
-            app.dependency_overrides.pop(get_request_provenance, None)
+            app.dependency_overrides.clear()
 
     def test_portfolio_detail_history_and_404(self, client_with_isolated_m08):
         client, _, _, _, _ = client_with_isolated_m08

@@ -23,6 +23,7 @@ from app.models.order import Order, OrderItem
 from app.models.product import Product
 from app.models.shipping import PackingSlip, Shipment, ShipmentEvent, ShipmentItem
 from app.services.audit_service import audit_service
+from tests.demo_user_helpers import LegacyAuthorizedTestClient, ensure_demo_users
 
 
 def _sqlite_m18_session_factory() -> sessionmaker[Session]:
@@ -67,7 +68,9 @@ def _sqlite_m18_session_factory() -> sessionmaker[Session]:
             """CREATE TABLE demo_users (id INTEGER PRIMARY KEY AUTOINCREMENT, user_key VARCHAR(64) NOT NULL UNIQUE, display_name VARCHAR(120) NOT NULL, access_level VARCHAR(32) NOT NULL, assigned_workspace VARCHAR(32) NOT NULL, is_active BOOLEAN NOT NULL DEFAULT 1, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
         ):
             conn.execute(text(ddl))
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    ensure_demo_users(factory)
+    return factory
 
 
 def _setup_client_and_order(
@@ -120,13 +123,7 @@ def _setup_client_and_order(
             yield s
 
     app.dependency_overrides[get_db] = _override_get_db
-    client = TestClient(
-        app,
-        headers={
-            "X-NEXORA-Workspace": "store_manager",
-            "X-NEXORA-Demo-User": "demo_store_manager",
-        },
-    )
+    client = LegacyAuthorizedTestClient(app)
 
     cr = client.post(
         "/api/v1/orders",

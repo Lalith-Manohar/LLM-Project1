@@ -23,6 +23,15 @@ export interface RequestOptions extends Omit<RequestInit, 'body'> {
 function buildUrl(path: string): string {
   if (/^https?:\/\//i.test(path)) return path
   const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  const useSameOriginProxy =
+    !import.meta.env.VITE_API_BASE_URL &&
+    typeof window !== 'undefined' &&
+    Boolean(window.location?.hostname) &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1'
+  if (useSameOriginProxy) {
+    return normalizedPath
+  }
   return `${API_BASE_URL}${normalizedPath}`
 }
 

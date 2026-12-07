@@ -9,6 +9,7 @@ from app.main import app
 from app.models.demo_user import DemoUser
 from app.services.audit_service import AuditService, OutboxWorker
 from app.services.contracts import AuditEventPayload
+from tests.demo_user_helpers import LegacyAuthorizedTestClient, ensure_demo_users
 from tests.test_stage_b1_6_sys02_audit_and_worker import _sqlite_audit_session_factory
 
 

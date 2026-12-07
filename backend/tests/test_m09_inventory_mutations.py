@@ -16,6 +16,7 @@ from app.models.product import Product
 from app.schemas.inventory import InventoryAdjustmentCreate, InventorySettingsUpdate
 from app.services.audit_service import audit_service
 from app.services.inventory_control_service import m09_inventory_control_service
+from tests.demo_user_helpers import LegacyAuthorizedTestClient
 from tests.test_m09_inventory_read import m09_session_factory  # noqa: F401
 from tests.test_stage2b_product_management import sqlite_session_factory  # noqa: F401
 
@@ -89,7 +90,7 @@ def test_positive_and_negative_adjustments_create_movement_and_tier1_audit(m09_m
 
         app.dependency_overrides[get_db] = _override_get_db
         try:
-            client = TestClient(app)
+            client = LegacyAuthorizedTestClient(app)
 
             # Positive adjustment
             r_pos = client.post(
@@ -160,7 +161,7 @@ def test_adjustment_guards_negative_reserved_missing_and_validation(m09_mut_sess
 
         app.dependency_overrides[get_db] = _override_get_db
         try:
-            client = TestClient(app)
+            client = LegacyAuthorizedTestClient(app)
 
             # Negative stock prevention -> 409
             r_neg = client.post(
@@ -293,7 +294,7 @@ def test_settings_update_validation_audit_and_rollback(m09_mut_session_factory):
 
         app.dependency_overrides[get_db] = _override_get_db
         try:
-            client = TestClient(app)
+            client = LegacyAuthorizedTestClient(app)
 
             # Partial update: only minimum_stock -> preserves safety_factor=1.20
             r1 = client.put(

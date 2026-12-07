@@ -20,6 +20,7 @@ from app.models.product import Product
 from app.models.purchase_order import PurchaseOrder, PurchaseOrderReceipt
 from app.models.supplier import Supplier
 from app.models.supplier_product import SupplierProduct
+from tests.demo_user_helpers import LegacyAuthorizedTestClient
 from tests.test_m09_inventory_read import m09_session_factory  # noqa: F401
 from tests.test_m11_simulator import m11_sim_session_factory  # noqa: F401
 from tests.test_stage2b_product_management import sqlite_session_factory  # noqa: F401
@@ -162,7 +163,7 @@ def m11_po_client(m11_po_session_factory: sessionmaker) -> Generator[TestClient,
 
     app.dependency_overrides[get_db] = override_get_db
     try:
-        with TestClient(app) as client:
+        with LegacyAuthorizedTestClient(app) as client:
             yield client
     finally:
         app.dependency_overrides.clear()

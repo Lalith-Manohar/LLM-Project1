@@ -13,6 +13,7 @@ from app.models.audit import AuditLog, AuditOutbox
 from app.models.inventory import Inventory
 from app.repositories.analytics_repository import SqlAlchemyAnalyticsRepository
 from app.services.analytics_service import AnalyticsService
+from tests.demo_user_helpers import LegacyAuthorizedTestClient, ensure_demo_users
 
 
 def _sqlite_unified_session_factory() -> sessionmaker[Session]:
@@ -56,7 +57,9 @@ def _sqlite_unified_session_factory() -> sessionmaker[Session]:
             """CREATE TABLE audit_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, idempotency_key VARCHAR(128) NOT NULL UNIQUE, correlation_id VARCHAR(64), payload JSON NOT NULL, retry_count INTEGER NOT NULL DEFAULT 0, max_retries INTEGER NOT NULL DEFAULT 5, next_retry_at DATETIME, status VARCHAR(16) NOT NULL DEFAULT 'pending', last_error VARCHAR(500), created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
         ):
             conn.execute(text(ddl))
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    ensure_demo_users(factory)
+    return factory
 
 
 def test_cross_module_workflows_a_b_c():
@@ -67,7 +70,7 @@ def test_cross_module_workflows_a_b_c():
             yield s
 
     app.dependency_overrides[get_db] = _override_get_db
-    client = TestClient(app)
+    client = LegacyAuthorizedTestClient(app)
     try:
         # Workflow A: Product (M01) -> Supplier (M02) -> Mapping -> Lead-time resolution
         prod = client.post(

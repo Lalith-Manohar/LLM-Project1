@@ -37,10 +37,11 @@ def _alembic_config(db_url: str = "mysql+pymysql://u:p@localhost:3306/nexora_tes
 def test_alembic_0007_linear_chain_and_offline_upgrade_downgrade():
     cfg = _alembic_config()
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0007_shipping"]
+    assert script.get_heads() == ["0008_demo_users"]
 
     walk = [(r.revision, r.down_revision) for r in script.walk_revisions()]
     assert walk == [
+        ("0008_demo_users", "0007_shipping"),
         ("0007_shipping", "0006_finance_and_returns"),
         ("0006_finance_and_returns", "0005_intelligence_and_alerts"),
         ("0005_intelligence_and_alerts", "0004_sales_and_procurement"),
@@ -72,8 +73,8 @@ def test_alembic_0007_linear_chain_and_offline_upgrade_downgrade():
 
 
 def test_b1_5_exact_43_tables_77_fks_and_0007_schema_accounting():
-    # Complete central schema: 6 + 5 + 5 + 7 + 8 + 8 + 4 = 43 tables
-    assert len(Base.metadata.tables) == 43
+    # Complete central schema: 6 + 5 + 5 + 7 + 8 + 8 + 4 + 1 (demo_users in 0008) = 44 tables
+    assert len(Base.metadata.tables) == 44
 
     # Complete central schema: 3 + 2 + 8 + 18 + 11 + 26 + 9 = 77 ForeignKeyConstraints (all RESTRICT)
     all_fks = [

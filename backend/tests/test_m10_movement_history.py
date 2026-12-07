@@ -12,6 +12,7 @@ from app.models.audit import AuditLog
 from app.models.inventory import Inventory
 from app.models.inventory_movement import InventoryMovement
 from app.models.product import Product
+from tests.demo_user_helpers import LegacyAuthorizedTestClient
 from tests.test_m09_inventory_mutations import m09_mut_session_factory  # noqa: F401
 from tests.test_m09_inventory_read import m09_session_factory  # noqa: F401
 from tests.test_stage2b_product_management import sqlite_session_factory  # noqa: F401
@@ -89,7 +90,7 @@ def test_global_and_product_movement_history_with_filters_pagination_and_precisi
 
         app.dependency_overrides[get_db] = _override_get_db
         try:
-            client = TestClient(app)
+            client = LegacyAuthorizedTestClient(app)
 
             # Global default sort (created_at desc, id desc tie-breaker)
             r_all = client.get("/api/v1/inventory/movements")
@@ -148,7 +149,7 @@ def test_movement_history_empty_missing_and_validation(m09_mut_session_factory):
 
         app.dependency_overrides[get_db] = _override_get_db
         try:
-            client = TestClient(app)
+            client = LegacyAuthorizedTestClient(app)
 
             # Empty global & product history
             r_empty = client.get("/api/v1/inventory/movements")

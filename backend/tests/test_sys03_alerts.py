@@ -17,6 +17,7 @@ from app.models.audit import AuditLog
 from app.models.inventory import Inventory
 from app.models.monitoring import Alert
 from app.models.product import Product
+from tests.demo_user_helpers import LegacyAuthorizedTestClient
 from tests.test_m15_anomalies import m15_session_factory  # noqa: F401
 from tests.test_m13_price_revenue import m13_session_factory  # noqa: F401
 from tests.test_m17_finance import m17_session_factory  # noqa: F401
@@ -35,7 +36,7 @@ def client(m15_session_factory: sessionmaker) -> Generator[TestClient, None, Non
 
     app.dependency_overrides[get_db] = _override_get_db
     try:
-        with TestClient(app) as test_client:
+        with LegacyAuthorizedTestClient(app) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.clear()
@@ -179,7 +180,7 @@ def test_acknowledge_resolve_transitions_403_404_409_and_tier1_audit(
         f"/api/v1/alerts/{crit_id}/acknowledge",
         headers={
             "X-NEXORA-Workspace": "Inventory Staff",
-            "X-Operator-Ref": "inv-op-1",
+            "X-NEXORA-Operator-Ref": "inv-op-1",
             "X-Correlation-ID": "corr-ack-1",
         },
     )

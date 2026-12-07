@@ -21,6 +21,7 @@ from app.schemas.order import OrderReverseFulfillmentRequest
 from app.services import order_service
 from app.services.analytics_service import AnalyticsService
 from app.services.audit_service import audit_service
+from tests.demo_user_helpers import LegacyAuthorizedTestClient, ensure_demo_users
 
 
 def _sqlite_m05_session_factory() -> sessionmaker[Session]:
@@ -61,7 +62,9 @@ def _sqlite_m05_session_factory() -> sessionmaker[Session]:
             """CREATE TABLE audit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, module VARCHAR(64) NOT NULL, action VARCHAR(64) NOT NULL, entity_type VARCHAR(64) NOT NULL, entity_id VARCHAR(64) NOT NULL, outcome VARCHAR(16) NOT NULL, audit_tier VARCHAR(24) NOT NULL, idempotency_key VARCHAR(128), selected_workspace VARCHAR(32), action_source VARCHAR(16) NOT NULL, operator_ref VARCHAR(64), correlation_id VARCHAR(64), before_values JSON, after_values JSON, error_summary VARCHAR(500), timestamp DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
         ):
             conn.execute(text(ddl))
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    ensure_demo_users(factory)
+    return factory
 
 
 def test_m05_order_lifecycle_partial_fulfill_reversal_cancel_and_m06_visibility():
@@ -79,7 +82,7 @@ def test_m05_order_lifecycle_partial_fulfill_reversal_cancel_and_m06_visibility(
             yield s
 
     app.dependency_overrides[get_db] = _override_get_db
-    client = TestClient(app)
+    client = LegacyAuthorizedTestClient(app)
     try:
         # 1. Create draft order for 4 units
         cr = client.post(
@@ -169,7 +172,7 @@ def test_m05_reverse_fulfillment_section_6_2b_guards():
             yield s
 
     app.dependency_overrides[get_db] = _override_get_db
-    client = TestClient(app)
+    client = LegacyAuthorizedTestClient(app)
     try:
         ord_data = client.post(
             "/api/v1/orders",
@@ -287,7 +290,7 @@ def test_m05_reverse_fulfillment_rolls_back_when_tier1_audit_fails(monkeypatch):
             yield s
 
     app.dependency_overrides[get_db] = _override_get_db
-    client = TestClient(app)
+    client = LegacyAuthorizedTestClient(app)
     try:
         ord_data = client.post(
             "/api/v1/orders",

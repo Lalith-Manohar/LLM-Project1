@@ -27,6 +27,7 @@ from app.models.shipping import Shipment
 from app.models.supplier import Supplier
 from app.models.transaction import Transaction, TransactionItem
 from app.services.report_service import sanitize_csv_cell
+from tests.demo_user_helpers import seed_demo_users_in_session
 from tests.test_m15_anomalies import m15_session_factory  # noqa: F401
 from tests.test_m13_price_revenue import m13_session_factory  # noqa: F401
 from tests.test_m17_finance import m17_session_factory  # noqa: F401
@@ -113,38 +114,7 @@ def client(sys04_session_factory: sessionmaker) -> Generator[TestClient, None, N
 
 
 def _seed_report_data(db: Session) -> None:
-    db.add_all(
-        [
-            DemoUser(
-                user_key="demo_store_manager",
-                display_name="Store Manager (Admin)",
-                access_level="store_manager",
-                assigned_workspace="store_manager",
-                is_active=True,
-            ),
-            DemoUser(
-                user_key="demo_inventory_staff",
-                display_name="Inventory Staff",
-                access_level="inventory_staff",
-                assigned_workspace="inventory_staff",
-                is_active=True,
-            ),
-            DemoUser(
-                user_key="demo_purchase_manager",
-                display_name="Purchase Manager",
-                access_level="purchase_manager",
-                assigned_workspace="purchase_manager",
-                is_active=True,
-            ),
-            DemoUser(
-                user_key="demo_finance_staff",
-                display_name="Finance Staff",
-                access_level="finance_staff",
-                assigned_workspace="finance_staff",
-                is_active=True,
-            ),
-        ]
-    )
+    seed_demo_users_in_session(db)
     cust = Customer(
         customer_name="Acme Corp",
         billing_address="10 MG Road",

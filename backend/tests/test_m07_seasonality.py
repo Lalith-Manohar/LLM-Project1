@@ -8,8 +8,10 @@ import pytest
 from fastapi import Header
 from fastapi.testclient import TestClient
 
-from app.core.provenance import RequestProvenance, get_request_provenance, normalize_workspace_header
+from app.core.provenance import RequestProvenance, normalize_workspace_header
+from app.db.session import get_db
 from app.main import app
+from tests.demo_user_helpers import LegacyAuthorizedTestClient, make_demo_user_db_override
 from app.repositories.analytics_repository import FIXED_POINT_SCALE
 from app.services.seasonality_service import SeasonalityService, seasonality_service
 
@@ -175,16 +177,15 @@ def _synthetic_provenance(
 def test_m07_compare_and_http_422_validation(monkeypatch: pytest.MonkeyPatch) -> None:
     repo = _build_synthetic_repo()
     monkeypatch.setattr(seasonality_service, "_repo", repo)
-    app.dependency_overrides[get_request_provenance] = _synthetic_provenance
+    app.dependency_overrides[get_db] = make_demo_user_db_override()
     try:
-        with TestClient(app) as client:
+        with LegacyAuthorizedTestClient(app) as client:
             # Invalid date range -> 422
             bad = client.get(
                 "/api/v1/intelligence/seasonality/day-of-week",
                 params={"start_date": "2011-05-10", "end_date": "2011-05-01"},
             )
             assert bad.status_code == 422
-
             # Period comparison: Period A (empty, 0 baseline) vs Period B (2010-01-04..2010-01-10)
             cmp_resp = client.get(
                 "/api/v1/intelligence/seasonality/compare",
@@ -203,4 +204,4 @@ def test_m07_compare_and_http_422_validation(monkeypatch: pytest.MonkeyPatch) ->
             assert Decimal(blk["units_delta"]) == Decimal("30.0000")
             assert blk["units_delta_pct"] is None
     finally:
-        app.dependency_overrides.pop(get_request_provenance, None)
+        app.dependency_overrides.clear()

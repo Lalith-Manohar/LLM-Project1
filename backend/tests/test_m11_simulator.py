@@ -17,6 +17,7 @@ from app.models.purchase_order import PurchaseOrder, PurchaseOrderItem
 from app.models.supplier import Supplier
 from app.models.supplier_product import SupplierProduct
 from app.services import simulator_service
+from tests.demo_user_helpers import LegacyAuthorizedTestClient
 from tests.test_m09_inventory_read import m09_session_factory  # noqa: F401
 from tests.test_stage2b_product_management import sqlite_session_factory  # noqa: F401
 
@@ -171,7 +172,7 @@ def test_simulator_formulas_ceiling_lead_time_hierarchy_and_statelessness(m11_si
 
         app.dependency_overrides[get_db] = _override_get_db
         try:
-            client = TestClient(app)
+            client = LegacyAuthorizedTestClient(app)
 
             # 1. Supplier-product LT=6, Forecast=300 over 30d => LTD=(300/30)*6 = 60.0000
             #    Threshold = 60 * 1.25 = 75.0000; Projected=55.0000 => Gap=20 => Suggested=20
@@ -285,7 +286,7 @@ def test_simulator_ml_forecast_integration_and_error_validation(m11_sim_session_
 
         app.dependency_overrides[get_db] = _override_get_db
         try:
-            client = TestClient(app)
+            client = LegacyAuthorizedTestClient(app)
 
             # Uses M12 prediction_service when forecast_override omitted
             r_ml = client.post(
