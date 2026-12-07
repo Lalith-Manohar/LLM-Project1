@@ -41,7 +41,7 @@ export function WorkspaceSwitcher() {
         aria-label="Switch workspace"
         value={activeWorkspace}
         onChange={(e) => handleChange(e.target.value as WorkspaceId)}
-        className="rounded-lg border border-slate-300/90 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 shadow-sm transition-colors hover:border-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-600 dark:focus:ring-blue-400/25"
+        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-blue-900"
       >
         {WORKSPACES.map((ws) => (
           <option key={ws.id} value={ws.id}>

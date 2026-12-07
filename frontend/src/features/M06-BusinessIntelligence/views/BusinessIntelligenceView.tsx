@@ -296,14 +296,14 @@ export function BusinessIntelligenceView() {
             </span>
           </div>
 
-          <form onSubmit={handleApplyFilters} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-12">
-            <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
-              <label htmlFor="m06-source" className="block text-xs font-semibold tracking-wide text-slate-700 dark:text-slate-200">
+          <form onSubmit={handleApplyFilters} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="space-y-1">
+              <label htmlFor="m06-source" className="text-xs font-medium text-muted-foreground">
                 Data Source View
               </label>
               <select
                 id="m06-source"
-                className="flex h-9 w-full rounded-lg border border-slate-300/90 bg-white px-3 py-1.5 text-sm text-slate-900 shadow-sm transition-colors hover:border-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100"
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
                 value={sourceOrigin}
                 onChange={(e) => {
                   setSourceOrigin(e.target.value as SourceOriginFilter)
@@ -316,8 +316,8 @@ export function BusinessIntelligenceView() {
               </select>
             </div>
 
-            <div className="space-y-1.5 lg:col-span-2">
-              <label htmlFor="m06-start-date" className="block text-xs font-semibold tracking-wide text-slate-700 dark:text-slate-200">
+            <div className="space-y-1">
+              <label htmlFor="m06-start-date" className="text-xs font-medium text-muted-foreground">
                 Start Date
               </label>
               <Input
@@ -328,8 +328,8 @@ export function BusinessIntelligenceView() {
               />
             </div>
 
-            <div className="space-y-1.5 lg:col-span-2">
-              <label htmlFor="m06-end-date" className="block text-xs font-semibold tracking-wide text-slate-700 dark:text-slate-200">
+            <div className="space-y-1">
+              <label htmlFor="m06-end-date" className="text-xs font-medium text-muted-foreground">
                 End Date
               </label>
               <Input
@@ -340,8 +340,8 @@ export function BusinessIntelligenceView() {
               />
             </div>
 
-            <div className="space-y-1.5 lg:col-span-2">
-              <label htmlFor="m06-country" className="block text-xs font-semibold tracking-wide text-slate-700 dark:text-slate-200">
+            <div className="space-y-1">
+              <label htmlFor="m06-country" className="text-xs font-medium text-muted-foreground">
                 Country
               </label>
               <Input
@@ -353,8 +353,8 @@ export function BusinessIntelligenceView() {
               />
             </div>
 
-            <div className="space-y-1.5 lg:col-span-2">
-              <label htmlFor="m06-sku" className="block text-xs font-semibold tracking-wide text-slate-700 dark:text-slate-200">
+            <div className="space-y-1">
+              <label htmlFor="m06-sku" className="text-xs font-medium text-muted-foreground">
                 Product SKU
               </label>
               <Input
@@ -366,7 +366,7 @@ export function BusinessIntelligenceView() {
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2 sm:col-span-2 lg:col-span-12">
+            <div className="flex items-end gap-2">
               <Button type="submit" size="sm" disabled={isLoading}>
                 Apply Filters
               </Button>

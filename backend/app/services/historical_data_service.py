@@ -169,11 +169,7 @@ class HistoricalDataService:
                 price_history_path = resolved_path.parent / "pit_sku_price_history.json"
                 sales_path = resolved_path.parent / "clean_gross_sales.csv"
                 try:
-                    pit_price_service.load_index(
-                        cache_path=price_history_path,
-                        sales_path=sales_path,
-                        rebuild_if_stale=False,
-                    )
+                    pit_price_service.load_index(cache_path=price_history_path, sales_path=sales_path)
                     self._price_map = pit_price_service._static_prices
                     print(f"[NEXORA HistoricalDataService] Initialized cutoff-aware PIT price service ({len(pit_price_service._skus_data):,} SKUs).")
                 except Exception as pe:

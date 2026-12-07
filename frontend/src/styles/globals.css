@@ -4,160 +4,35 @@
 
 @layer base {
   :root {
-    --nx-bg-app: #f6f8fb;
+    --nx-bg-app: #f8fafc;
     --nx-bg-surface: #ffffff;
     --nx-bg-subtle: #f1f5f9;
-    --nx-bg-sidebar: #0b1120;
+    --nx-bg-sidebar: #0f172a;
     --nx-border: #e2e8f0;
     --nx-text-primary: #0f172a;
     --nx-text-secondary: #475569;
     --nx-accent-blue: #2563eb;
     --nx-accent-teal: #0d9488;
-
-    /* Semantic HSL channel tokens for analytics & intelligence views */
-    --background: 220 33% 97%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --primary: 221 83% 53%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 214 32% 95%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 173 80% 32%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 347 77% 50%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 214 32% 91%;
   }
 
   .dark {
     color-scheme: dark;
-    --nx-bg-app: #090f1c;
+    --nx-bg-app: #0b1220;
     --nx-bg-surface: #111a2e;
-    --nx-bg-subtle: #17223a;
-    --nx-bg-sidebar: #070c17;
+    --nx-bg-subtle: #18233c;
+    --nx-bg-sidebar: #090f1d;
     --nx-border: #1e293b;
     --nx-text-primary: #f1f5f9;
     --nx-text-secondary: #94a3b8;
     --nx-accent-blue: #3b82f6;
     --nx-accent-teal: #14b8a6;
-
-    --background: 222 47% 7%;
-    --foreground: 210 40% 96%;
-    --card: 222 46% 12%;
-    --card-foreground: 210 40% 96%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 11%;
-    --secondary: 220 38% 17%;
-    --secondary-foreground: 210 40% 96%;
-    --muted: 220 38% 16%;
-    --muted-foreground: 215 20% 65%;
-    --accent: 173 80% 40%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 347 77% 60%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 217 33% 18%;
   }
 
   body {
     background-color: var(--nx-bg-app);
     color: var(--nx-text-primary);
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     @apply antialiased;
   }
-}
-
-/* Lightweight enterprise motion primitives */
-@keyframes nx-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes nx-backdrop-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes nx-modal-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes nx-dropdown-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.nx-fade-in {
-  animation: nx-fade-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.nx-backdrop-in {
-  animation: nx-backdrop-in 150ms ease-out both;
-}
-
-.nx-modal-in {
-  animation: nx-modal-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.nx-dropdown-in {
-  animation: nx-dropdown-in 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .nx-fade-in,
-  .nx-backdrop-in,
-  .nx-modal-in,
-  .nx-dropdown-in {
-    animation: none !important;
-  }
-
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-/* Refined thin scrollbars for sidebar & data tables */
-.nx-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-.nx-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-.nx-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(148, 163, 184, 0.35);
-  border-radius: 9999px;
-}
-.nx-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(148, 163, 184, 0.55);
 }
 
 /* Fallback dark-mode contrast for feature views that omit explicit dark: variants */

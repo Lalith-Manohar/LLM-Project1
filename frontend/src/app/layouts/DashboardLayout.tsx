@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Bell, Menu, Moon, Search, Sun, User, Users } from 'lucide-react'
 import { Sidebar } from '@/components/navigation/Sidebar'
@@ -34,9 +34,6 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const [activeAlertCount, setActiveAlertCount] = useState<number>(0)
   const [recentAlerts, setRecentAlerts] = useState<AlertItem[]>([])
 
-  const notificationsRef = useRef<HTMLDivElement>(null)
-  const profileRef = useRef<HTMLDivElement>(null)
-
   const refreshHeaderAlerts = useCallback(async () => {
     try {
       const res = await alertsApi.listAlerts(
@@ -59,56 +56,25 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     return () => window.removeEventListener('nexora-alerts-updated', onUpdated)
   }, [refreshHeaderAlerts])
 
-  useEffect(() => {
-    if (!notificationsOpen && !profileOpen) return
-    const handlePointerDown = (event: MouseEvent) => {
-      const target = event.target as Node
-      if (notificationsOpen && notificationsRef.current && !notificationsRef.current.contains(target)) {
-        setNotificationsOpen(false)
-      }
-      if (profileOpen && profileRef.current && !profileRef.current.contains(target)) {
-        setProfileOpen(false)
-      }
-    }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setNotificationsOpen(false)
-        setProfileOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handlePointerDown)
-    window.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown)
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [notificationsOpen, profileOpen])
-
   return (
     <div className="flex min-h-screen flex-col bg-[var(--nx-bg-app)] text-[var(--nx-text-primary)]">
-      <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/90 shadow-card backdrop-blur-md dark:border-slate-800/90 dark:bg-[#0f172a]/90">
-        <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-2 lg:px-6">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111a2e]">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 lg:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
-              className="rounded-lg p-1.5 text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
+              className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
 
-            <Link to="/dashboard" className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-              <span
-                aria-hidden="true"
-                className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-teal-600 text-xs font-bold text-white shadow-sm"
-              >
-                N
-              </span>
+            <Link to="/dashboard" className="flex items-baseline gap-2">
               <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
                 NEXORA
               </span>
-              <span className="hidden border-l border-slate-200 pl-2.5 text-xs font-medium text-slate-500 dark:border-slate-700 dark:text-slate-400 md:inline">
+              <span className="hidden text-xs text-slate-500 dark:text-slate-400 md:inline">
                 Enterprise Retail Platform
               </span>
             </Link>
@@ -132,7 +98,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
               <span className="hidden sm:inline">Search</span>
             </Button>
 
-            <div ref={notificationsRef} className="relative">
+            <div className="relative">
               <Button
                 variant="outline"
                 size="sm"
@@ -148,7 +114,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 {activeAlertCount > 0 && (
                   <span
                     data-testid="header-alert-count"
-                    className="ml-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white"
+                    className="ml-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white"
                   >
                     {activeAlertCount}
                   </span>
@@ -159,10 +125,10 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 <div
                   role="region"
                   aria-label="Notifications panel"
-                  className="nx-dropdown-in absolute right-0 mt-2 w-80 rounded-xl border border-slate-200/90 bg-white p-4 shadow-dropdown dark:border-slate-800 dark:bg-[#111a2e]"
+                  className="absolute right-0 mt-2 w-72 rounded-lg border border-slate-200 bg-white p-4 shadow-lg dark:border-slate-800 dark:bg-[#111a2e]"
                 >
-                  <div className="mb-2.5 flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Notifications (SYS-03)
                     </span>
                     <Link
@@ -184,7 +150,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                       {recentAlerts.map((a) => (
                         <li
                           key={a.id}
-                          className="rounded-lg border border-slate-200/90 p-2.5 transition-colors hover:bg-slate-50 dark:border-slate-700/80 dark:hover:bg-slate-800/50"
+                          className="rounded border border-slate-200 p-2 dark:border-slate-700"
                         >
                           <div className="flex items-center justify-between font-semibold">
                             <span>{a.severity}</span>
@@ -214,7 +180,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             <BackendStatusBadge />
             <WorkspaceSwitcher />
 
-            <div ref={profileRef} className="relative">
+            <div className="relative">
               <Button
                 variant="outline"
                 size="sm"
@@ -234,10 +200,10 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 <div
                   role="menu"
                   aria-label="Profile menu"
-                  className="nx-dropdown-in absolute right-0 mt-2 w-64 rounded-xl border border-slate-200/90 bg-white p-3 text-sm shadow-dropdown dark:border-slate-800 dark:bg-[#111a2e]"
+                  className="absolute right-0 mt-2 w-64 rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-lg dark:border-slate-800 dark:bg-[#111a2e]"
                 >
-                  <div className="border-b border-slate-100 pb-2.5 dark:border-slate-800">
-                    <div className="font-semibold text-slate-900 dark:text-slate-100">
+                  <div className="border-b border-slate-100 pb-2 dark:border-slate-800">
+                    <div className="font-medium text-slate-900 dark:text-slate-100">
                       {currentWorkspace.label}
                     </div>
                     <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -248,7 +214,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                     <Link
                       to="/?select=1"
                       onClick={() => setProfileOpen(false)}
-                      className="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="block rounded-md px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
                     >
                       All Workspaces Screen
                     </Link>
@@ -256,7 +222,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                       <Link
                         to="/dashboard/user-management"
                         onClick={() => setProfileOpen(false)}
-                        className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                        className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
                       >
                         <Users className="h-3.5 w-3.5" />
                         User Management
@@ -268,7 +234,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                         toggleTheme()
                         setProfileOpen(false)
                       }}
-                      className="block w-full rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="block w-full rounded-md px-2.5 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
                     >
                       Theme: {theme === 'light' ? 'Switch to Dark' : 'Switch to Light'}
                     </button>
@@ -282,7 +248,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
       <div className="flex flex-1">
         <Sidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
-        <main className="nx-fade-in min-w-0 flex-1 p-4 sm:p-6 lg:p-7">{children}</main>
+        <main className="min-w-0 flex-1 p-4 lg:p-6">{children}</main>
       </div>
 
       <Modal

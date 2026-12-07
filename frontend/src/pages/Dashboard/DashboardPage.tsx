@@ -27,7 +27,7 @@ export function DashboardPage() {
     }
     return (
       <DashboardLayout>
-        <div className="mx-auto max-w-7xl">
+        <div className="mx-auto max-w-6xl">
           <ConsolidatedTabPage tab={tab} allowedModules={allowedModules} />
         </div>
       </DashboardLayout>
@@ -37,7 +37,7 @@ export function DashboardPage() {
   if (!moduleId) {
     return (
       <DashboardLayout>
-        <div className="mx-auto max-w-7xl">
+        <div className="mx-auto max-w-6xl">
           <WorkspaceDashboard />
         </div>
       </DashboardLayout>
@@ -54,7 +54,7 @@ export function DashboardPage() {
     }
     return (
       <DashboardLayout>
-        <div className="mx-auto max-w-7xl">
+        <div className="mx-auto max-w-6xl">
           <UserManagementPage />
         </div>
       </DashboardLayout>
@@ -70,7 +70,7 @@ export function DashboardPage() {
           : ReportsExportsPage
     return (
       <DashboardLayout>
-        <div className="mx-auto max-w-7xl">
+        <div className="mx-auto max-w-6xl">
           <SystemPage />
         </div>
       </DashboardLayout>
@@ -87,7 +87,7 @@ export function DashboardPage() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-7xl">
+      <div className="mx-auto max-w-6xl">
         <PageComponent />
       </div>
     </DashboardLayout>

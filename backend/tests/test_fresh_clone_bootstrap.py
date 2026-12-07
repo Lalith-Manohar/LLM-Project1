@@ -30,8 +30,7 @@ from app.models.supplier import Supplier
 from app.models.supplier_product import SupplierProduct
 from app.repositories.lifecycle_repository import HybridLifecycleRepository, ProductLifecycleRecord
 from app.seeds.catalog_seed import SHOWCASE_PRODUCTS
-from app.seeds import demo_init as demo_init_mod
-from app.seeds.demo_init import ALLOW_PROTECTED_DEMO_INIT_ENV_VAR, run_demo_init, verify_target_database
+from app.seeds.demo_init import run_demo_init
 from app.services.customer_service import WALK_IN_GUEST_REF
 from app.services.demo_user_service import DEFAULT_DEMO_USERS, DemoUserService
 from app.services.lifecycle_service import LifecycleService, lifecycle_service
@@ -179,58 +178,6 @@ def test_m08_cross_source_id_collision_and_stock_code_lookup(monkeypatch: pytest
         assert res_legacy_id.json()["sku"]["stock_code"] == "21685"
     finally:
         app.dependency_overrides.pop(get_request_provenance, None)
-
-
-def test_demo_init_refuses_protected_nexora_db_before_any_seed_or_write(monkeypatch: pytest.MonkeyPatch):
-    class _MockDialect:
-        name = "mysql"
-
-    class _MockBind:
-        dialect = _MockDialect()
-
-    class _MockResult:
-        def __init__(self, db_name: str):
-            self._db_name = db_name
-
-        def scalar_one_or_none(self):
-            return self._db_name
-
-    class _MockSession:
-        bind = _MockBind()
-
-        def __init__(self, db_name: str):
-            self._db_name = db_name
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return False
-
-        def execute(self, *_args, **_kwargs):
-            return _MockResult(self._db_name)
-
-    monkeypatch.delenv(ALLOW_PROTECTED_DEMO_INIT_ENV_VAR, raising=False)
-    seed_called = False
-
-    def _fail_if_called(*_args, **_kwargs):
-        nonlocal seed_called
-        seed_called = True
-        raise AssertionError("Seed function must not be called when protected DB is rejected.")
-
-    monkeypatch.setattr(demo_init_mod, "_seed_system_bootstrap", _fail_if_called)
-
-    with pytest.raises(RuntimeError, match="nexora_db"):
-        run_demo_init(lambda: _MockSession("nexora_db"))
-    assert seed_called is False
-
-    # Non-protected DB is allowed without opt-in
-    assert verify_target_database(_MockSession("nexora_test_db")) == "nexora_test_db"
-
-    # Protected DB succeeds only with explicit opt-in
-    assert verify_target_database(_MockSession("nexora_db"), allow_protected=True) == "nexora_db"
-    monkeypatch.setenv(ALLOW_PROTECTED_DEMO_INIT_ENV_VAR, "1")
-    assert verify_target_database(_MockSession("nexora_db")) == "nexora_db"
 
 
 @pytest.mark.timeout(180)

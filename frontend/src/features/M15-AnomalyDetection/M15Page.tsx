@@ -47,10 +47,10 @@ const SYSTEM_DEFAULTS: AnomalyConfig = {
 }
 
 const SEVERITY_BADGE: Record<AnomalySeverity, string> = {
-  CRITICAL: 'bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60',
-  HIGH: 'bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800/60',
-  MEDIUM: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60',
-  LOW: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+  CRITICAL: 'bg-red-100 text-red-800 border-red-200',
+  HIGH: 'bg-orange-100 text-orange-800 border-orange-200',
+  MEDIUM: 'bg-amber-100 text-amber-800 border-amber-200',
+  LOW: 'bg-slate-100 text-slate-700 border-slate-200',
 }
 
 export function M15Page() {

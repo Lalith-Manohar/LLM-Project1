@@ -59,7 +59,6 @@ export function SalesTrendChart({ points, currency, metric }: SalesTrendChartPro
       : formatCurrencyAmount(val, currency)
 
   const activePoint = hoveredIdx !== null ? coords[hoveredIdx] : null
-  const gradientId = `nx-trend-area-${currency}-${metric}`
 
   return (
     <div className="w-full space-y-2">
@@ -69,12 +68,6 @@ export function SalesTrendChart({ points, currency, metric }: SalesTrendChartPro
         role="img"
         aria-label={`Sales ${metric.replace('_', ' ')} trend chart (${currency})`}
       >
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity="0.2" />
-            <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity="0.01" />
-          </linearGradient>
-        </defs>
         {yTicks.map((tickVal, idx) => {
           const y = pad.top + innerH - ((tickVal - minVal) / range) * innerH
           return (
@@ -92,7 +85,6 @@ export function SalesTrendChart({ points, currency, metric }: SalesTrendChartPro
                 y={y + 4}
                 textAnchor="end"
                 fontSize="11"
-                className="tabular-nums"
                 fill="hsl(var(--muted-foreground))"
               >
                 {metric === 'gross_units'
@@ -103,7 +95,7 @@ export function SalesTrendChart({ points, currency, metric }: SalesTrendChartPro
           )
         })}
 
-        {areaPath && <path d={areaPath} fill={`url(#${gradientId})`} />}
+        {areaPath && <path d={areaPath} fill="hsl(var(--primary) / 0.12)" />}
         <path
           d={linePath}
           fill="none"
@@ -119,9 +111,9 @@ export function SalesTrendChart({ points, currency, metric }: SalesTrendChartPro
               cy={c.y}
               r={hoveredIdx === idx ? 5.5 : 3.5}
               fill="hsl(var(--primary))"
-              stroke="var(--nx-bg-surface)"
+              stroke="#ffffff"
               strokeWidth="1.5"
-              className="cursor-pointer transition-all duration-100"
+              className="cursor-pointer"
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx(null)}
             />
@@ -199,9 +191,9 @@ export function CountryBarChart({ countries, currency }: CountryBarChartProps) {
                 </span>
               </span>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full rounded-full bg-blue-600 transition-all duration-300 dark:bg-blue-500"
+                className="h-full rounded-full bg-primary"
                 style={{ width: `${pctWidth}%` }}
               />
             </div>

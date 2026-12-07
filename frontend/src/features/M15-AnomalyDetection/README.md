@@ -1,7 +1,7 @@
 # M15 — Anomaly Detection
 
 - **Module ID & Official Name:** `M15` — Anomaly Detection
-- **Implementation Status:** `Implemented` *(API routes + `M15Page.tsx` UI + unit/frontend tests implemented; `anomaly_events` starts empty until a scan is run)*
+- **Implementation Status:** `Not Implemented`
 - **Provisional Developer Ownership:** Developer 2 (Business Intelligence & Predictive)
 
 ## Purpose
@@ -22,5 +22,4 @@ Detect and surface statistical and rule-based anomaly events across demand spike
 - `Finance Staff`: Visible
 
 ## Known Backend / API Integration Status
-- Implemented in `backend/app/api/routes/anomalies.py` (`GET /api/v1/intelligence/anomalies`, `POST /api/v1/intelligence/anomalies/scan`, `GET/PUT /api/v1/settings/anomalies`, `POST /api/v1/settings/anomalies/reset`) and `frontend/src/features/M15-AnomalyDetection/M15Page.tsx`.
-- Operational database tables (`anomaly_events`, `operational_settings`) start empty (`0` rows) on a fresh installation until an anomaly scan or settings update is executed.
+- Anomaly detection endpoints are **PLANNED** (not yet implemented on `main`).

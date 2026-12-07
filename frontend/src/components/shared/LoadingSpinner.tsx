@@ -10,7 +10,7 @@ export function LoadingSpinner({ label = 'Loading...', className }: LoadingSpinn
   return (
     <div
       className={cn(
-        'flex items-center justify-center gap-2.5 py-10 text-sm font-medium text-slate-500 dark:text-slate-400',
+        'flex items-center justify-center gap-2 py-8 text-sm text-slate-500 dark:text-slate-400',
         className
       )}
     >
