@@ -1,15 +1,25 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useParams } from 'react-router-dom'
 import {
+  Activity,
+  AlertTriangle,
+  BarChart3,
   Bell,
+  Boxes,
+  CalendarRange,
   ChevronDown,
-  ChevronRight,
+  ClipboardList,
   FileSpreadsheet,
   History,
   LayoutDashboard,
   Layers,
+  Package,
   PanelLeftClose,
   PanelLeftOpen,
+  Receipt,
+  ShoppingBag,
+  Sparkles,
+  Truck,
   Users,
   X,
 } from 'lucide-react'
@@ -32,6 +42,20 @@ const MODULE_GROUPS: ModuleGroupName[] = [
   'Group 4 — AI & Predictive Intelligence',
   'Group 5 — Business Operations',
 ]
+
+const TAB_ICONS: Record<string, typeof Layers> = {
+  'catalog-suppliers': Package,
+  'sales-orders': ShoppingBag,
+  'business-insights': BarChart3,
+  'seasonality-lifecycle': CalendarRange,
+  'inventory-movements': Boxes,
+  'procurement-planning': ClipboardList,
+  'forecasting-planner': Sparkles,
+  'price-anomalies': AlertTriangle,
+  'returns-finance-shipping': Truck,
+  'billing-finance': Receipt,
+  'shipping-delivery': Activity,
+}
 
 function readInitialCollapsed(): boolean {
   if (typeof window === 'undefined') return false
@@ -85,10 +109,10 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
 
   const linkClass = (isActive: boolean) =>
     cn(
-      'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors',
+      'relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
       collapsed && 'justify-center px-2',
       isActive
-        ? 'bg-blue-600/20 font-medium text-teal-300 ring-1 ring-inset ring-blue-500/40'
+        ? 'bg-blue-600/20 font-medium text-white ring-1 ring-inset ring-blue-500/40 before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:rounded-full before:bg-teal-400'
         : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
     )
 
@@ -96,7 +120,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
     <>
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-950/60 lg:hidden"
+          className="nx-backdrop-in fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-[1px] lg:hidden"
           onClick={onCloseMobile}
           aria-hidden="true"
         />
@@ -105,15 +129,15 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
         aria-label="Sidebar navigation"
         data-collapsed={collapsed ? 'true' : 'false'}
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-800 bg-[#0f172a] text-slate-100 transition-all dark:bg-[#090f1d]',
-          'lg:static lg:z-auto lg:translate-x-0',
-          mobileOpen ? 'translate-x-0' : '-translate-x-full',
-          collapsed ? 'w-16' : 'w-72'
+          'fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-800/90 bg-[#0b1120] text-slate-100 transition-[width,transform] duration-200 ease-out dark:bg-[#070c17]',
+          'lg:static lg:z-auto lg:translate-x-0 lg:visible lg:pointer-events-auto',
+          mobileOpen ? 'visible translate-x-0 pointer-events-auto' : 'invisible -translate-x-full pointer-events-none',
+          collapsed ? 'w-[68px]' : 'w-64'
         )}
       >
-        <div className="flex items-center justify-between border-b border-slate-800 px-3 py-3">
+        <div className="flex items-center justify-between border-b border-slate-800/90 px-3 py-3">
           {!collapsed && (
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Navigation ({visibleTabs.length})
             </span>
           )}
@@ -123,7 +147,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
               onClick={toggleCollapsed}
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="hidden rounded-md p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white lg:inline-flex"
+              className="hidden rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 lg:inline-flex"
             >
               {collapsed ? (
                 <PanelLeftOpen className="h-4 w-4" />
@@ -135,14 +159,14 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
               type="button"
               onClick={onCloseMobile}
               aria-label="Close navigation"
-              className="rounded-md p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden"
+              className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 lg:hidden"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-2.5 py-4">
+        <div className="nx-scrollbar flex-1 space-y-4 overflow-y-auto px-2.5 py-4">
           <NavLink
             to="/dashboard"
             end
@@ -150,7 +174,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
             title="Dashboard"
             className={({ isActive }) => linkClass(isActive)}
           >
-            <LayoutDashboard className="h-4 w-4 shrink-0" />
+            <LayoutDashboard className="h-4 w-4 shrink-0 text-teal-400" />
             {!collapsed && <span>Dashboard</span>}
           </NavLink>
 
@@ -168,14 +192,15 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                       type="button"
                       onClick={() => toggleGroup(group)}
                       aria-expanded={isExpanded}
-                      className="flex w-full items-center justify-between rounded-md px-2 py-1 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
+                      className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400 transition-colors hover:bg-slate-800/60 hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                     >
                       <span>{shortGroup}</span>
-                      {isExpanded ? (
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      ) : (
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      )}
+                      <ChevronDown
+                        className={cn(
+                          'h-3.5 w-3.5 transition-transform duration-150',
+                          !isExpanded && '-rotate-90'
+                        )}
+                      />
                     </button>
                   )}
 
@@ -184,6 +209,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                       {groupTabs.map((tab) => {
                         const tabMods = getTabModulesForWorkspace(tab.id, activeWorkspace)
                         const modCodeSummary = tabMods.map((m) => m.id).join('+')
+                        const TabIcon = TAB_ICONS[tab.id] ?? Layers
                         return (
                           <li key={tab.id}>
                             <NavLink
@@ -198,9 +224,9 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                                 </span>
                               ) : (
                                 <>
-                                  <Layers className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                                  <TabIcon className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                                   <span className="flex-1 truncate">{tab.name}</span>
-                                  <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-300">
+                                  <span className="shrink-0 rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-300">
                                     {modCodeSummary}
                                   </span>
                                 </>
@@ -216,7 +242,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
             })}
           </div>
 
-          <div className="border-t border-slate-800 pt-3">
+          <div className="border-t border-slate-800/90 pt-3">
             {!collapsed && (
               <div className="mb-1.5 px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 System
@@ -231,7 +257,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                     title="User Management"
                     className={({ isActive }) => linkClass(isActive)}
                   >
-                    <Users className="h-4 w-4 shrink-0" />
+                    <Users className="h-4 w-4 shrink-0 text-slate-400" />
                     {!collapsed && <span>User Management</span>}
                   </NavLink>
                 </li>
@@ -243,7 +269,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                   title="SYS-02 — Centralized History & Audit"
                   className={({ isActive }) => linkClass(isActive)}
                 >
-                  <History className="h-4 w-4 shrink-0" />
+                  <History className="h-4 w-4 shrink-0 text-slate-400" />
                   {!collapsed && <span>History &amp; Audit</span>}
                 </NavLink>
               </li>
@@ -254,7 +280,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                   title="SYS-03 — Smart Alerts"
                   className={({ isActive }) => linkClass(isActive)}
                 >
-                  <Bell className="h-4 w-4 shrink-0" />
+                  <Bell className="h-4 w-4 shrink-0 text-slate-400" />
                   {!collapsed && <span>Smart Alerts</span>}
                 </NavLink>
               </li>
@@ -265,7 +291,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                   title="SYS-04 — Reports & Export"
                   className={({ isActive }) => linkClass(isActive)}
                 >
-                  <FileSpreadsheet className="h-4 w-4 shrink-0" />
+                  <FileSpreadsheet className="h-4 w-4 shrink-0 text-slate-400" />
                   {!collapsed && <span>Reports &amp; Exports</span>}
                 </NavLink>
               </li>

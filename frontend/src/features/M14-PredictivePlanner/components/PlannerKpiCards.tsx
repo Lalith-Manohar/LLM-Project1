@@ -20,28 +20,28 @@ const KPI_CONFIG: {
   {
     status: 'CRITICAL',
     label: 'Critical Risk',
-    accent: 'border-red-200 bg-red-50/70 text-red-900',
-    ring: 'ring-2 ring-red-500',
+    accent: 'border-rose-200/90 bg-rose-50/70 text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/35 dark:text-rose-200',
+    ring: 'ring-2 ring-rose-500',
     key: 'critical_count',
   },
   {
     status: 'ELEVATED',
     label: 'Elevated Risk',
-    accent: 'border-amber-200 bg-amber-50/70 text-amber-900',
+    accent: 'border-amber-200/90 bg-amber-50/70 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-200',
     ring: 'ring-2 ring-amber-500',
     key: 'elevated_count',
   },
   {
     status: 'SAFE',
     label: 'Safe Coverage',
-    accent: 'border-emerald-200 bg-emerald-50/70 text-emerald-900',
+    accent: 'border-emerald-200/90 bg-emerald-50/70 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-200',
     ring: 'ring-2 ring-emerald-500',
     key: 'safe_count',
   },
   {
     status: 'UNAVAILABLE',
     label: 'Lead Time Unavailable',
-    accent: 'border-slate-200 bg-slate-100/80 text-slate-800',
+    accent: 'border-slate-200/90 bg-slate-100/80 text-slate-800 dark:border-slate-700/80 dark:bg-slate-800/60 dark:text-slate-200',
     ring: 'ring-2 ring-slate-500',
     key: 'unavailable_count',
   },
@@ -62,11 +62,11 @@ export function PlannerKpiCards({
             key={cfg.status}
             type="button"
             onClick={() => onSelectFilter(isSelected ? '' : cfg.status)}
-            className="text-left focus:outline-none"
+            className="rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            <Card className={`transition-all ${cfg.accent} ${isSelected ? cfg.ring : ''}`}>
+            <Card className={`transition-all duration-150 hover:-translate-y-0.5 hover:shadow-card-hover ${cfg.accent} ${isSelected ? cfg.ring : ''}`}>
               <CardContent className="p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide opacity-80">
+                <p className="text-[11px] font-semibold uppercase tracking-wider opacity-80">
                   {cfg.label}
                 </p>
                 <p className="mt-1 text-3xl font-bold tabular-nums">{count}</p>

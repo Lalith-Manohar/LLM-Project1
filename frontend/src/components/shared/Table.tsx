@@ -5,28 +5,28 @@ import { cn } from '@/utils/cn'
 
 export function TableElement({ className, ...props }: TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111a2e]">
-      <table className={cn('min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800', className)} {...props} />
+    <div className="nx-scrollbar overflow-x-auto rounded-xl border border-slate-200/90 bg-white shadow-card dark:border-slate-800/90 dark:bg-[#111a2e]">
+      <table className={cn('min-w-full divide-y divide-slate-200/90 text-left text-sm dark:divide-slate-800', className)} {...props} />
     </div>
   )
 }
 
 export function TableHeader({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn('bg-slate-50 dark:bg-slate-900/70', className)} {...props} />
+  return <thead className={cn('bg-slate-50/90 dark:bg-slate-900/80', className)} {...props} />
 }
 
 export function TableBody({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody className={cn('divide-y divide-slate-100 bg-white dark:divide-slate-800/80 dark:bg-[#111a2e]', className)} {...props} />
+  return <tbody className={cn('divide-y divide-slate-100 bg-white dark:divide-slate-800/70 dark:bg-[#111a2e]', className)} {...props} />
 }
 
 export function TableRow({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn('hover:bg-slate-50/70 dark:hover:bg-slate-800/40', className)} {...props} />
+  return <tr className={cn('transition-colors duration-100 hover:bg-blue-50/40 dark:hover:bg-slate-800/45', className)} {...props} />
 }
 
 export function TableHead({ className, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
   return (
     <th
-      className={cn('px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400', className)}
+      className={cn('px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400', className)}
       {...props}
     />
   )
@@ -73,18 +73,18 @@ export function Table<T>({
   return (
     <div
       className={cn(
-        'overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111a2e]',
+        'nx-scrollbar overflow-x-auto rounded-xl border border-slate-200/90 bg-white shadow-card dark:border-slate-800/90 dark:bg-[#111a2e]',
         className
       )}
     >
-      <table className="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800">
-        <thead className="bg-slate-50 dark:bg-slate-900/70">
+      <table className="min-w-full divide-y divide-slate-200/90 text-left text-sm dark:divide-slate-800">
+        <thead className="bg-slate-50/90 dark:bg-slate-900/80">
           <tr>
             {columns.map((col) => (
               <th
                 key={col.key}
                 className={cn(
-                  'px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400',
+                  'px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400',
                   col.className
                 )}
               >
@@ -93,9 +93,9 @@ export function Table<T>({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800/80 dark:bg-[#111a2e]">
+        <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800/70 dark:bg-[#111a2e]">
           {data.map((row) => (
-            <tr key={getRowKey(row)} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+            <tr key={getRowKey(row)} className="transition-colors duration-100 hover:bg-blue-50/40 dark:hover:bg-slate-800/45">
               {columns.map((col) => (
                 <td
                   key={col.key}

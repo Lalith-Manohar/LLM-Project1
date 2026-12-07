@@ -143,6 +143,8 @@ class PointInTimePriceService:
         self._global_counts: list = []
         self._static_prices: Dict[str, float] = {}
         self._cache_metadata: Dict[str, Any] = {}
+        self._cache_stale: bool = False
+        self._stale_reason: Optional[str] = None
 
     def build_and_save_index(
         self,
@@ -252,12 +254,16 @@ class PointInTimePriceService:
     def load_index(
         self,
         cache_path: Optional[Union[str, Path]] = None,
-        sales_path: Optional[Union[str, Path]] = None
+        sales_path: Optional[Union[str, Path]] = None,
+        *,
+        rebuild_if_stale: bool = False,
     ) -> None:
-        """Loads price history index from cache or builds it if missing or stale."""
+        """Loads price history index from cache, preserving existing canonical caches when rebuild_if_stale=False."""
         with self._lock:
             self.is_loaded = False
             self.load_error = None
+            self._cache_stale = False
+            self._stale_reason = None
             target_cache = Path(cache_path) if cache_path else self.history_cache_path
             target_sales = Path(sales_path) if sales_path else self.sales_path
 
@@ -283,16 +289,26 @@ class PointInTimePriceService:
                             meta = cached_data.get("metadata", {})
                             cached_size = meta.get("source_size")
                             cached_mtime = meta.get("source_mtime")
+                            stale_reason: Optional[str] = None
 
                             if cached_size is None or cached_mtime is None:
-                                needs_rebuild = True
-                                rebuild_reason = "Cache metadata missing source fingerprint ('source_size' or 'source_mtime')"
+                                stale_reason = "Cache metadata missing source fingerprint ('source_size' or 'source_mtime')"
                             elif cached_size != source_stat.st_size:
-                                needs_rebuild = True
-                                rebuild_reason = f"Source dataset file size mismatch (cached: {cached_size}, current: {source_stat.st_size})"
+                                stale_reason = f"Source dataset file size mismatch (cached: {cached_size}, current: {source_stat.st_size})"
                             elif abs(float(cached_mtime) - float(source_stat.st_mtime)) > 1e-4:
-                                needs_rebuild = True
-                                rebuild_reason = f"Source dataset modification timestamp mismatch (cached: {cached_mtime}, current: {source_stat.st_mtime})"
+                                stale_reason = f"Source dataset modification timestamp mismatch (cached: {cached_mtime}, current: {source_stat.st_mtime})"
+
+                            if stale_reason is not None:
+                                if rebuild_if_stale:
+                                    needs_rebuild = True
+                                    rebuild_reason = stale_reason
+                                else:
+                                    self._cache_stale = True
+                                    self._stale_reason = stale_reason
+                                    print(
+                                        f"[PIT Price Service WARNING] {stale_reason}; "
+                                        f"preserving existing canonical cache at {target_cache.name}."
+                                    )
                         elif not target_sales.is_file():
                             print(f"[PIT Price Service WARNING] Source dataset {target_sales.name} missing; cannot verify cache freshness. Using existing cache.")
                     except Exception as parse_err:
@@ -348,12 +364,25 @@ class PointInTimePriceService:
                 print(f"[PIT Price Service ERROR] Failed to load price history index: {e}")
                 raise
 
-    def ensure_loaded(self) -> None:
-        """Ensures the price index is loaded."""
+    def rebuild_index(
+        self,
+        cache_path: Optional[Union[str, Path]] = None,
+        sales_path: Optional[Union[str, Path]] = None,
+    ) -> Dict[str, Any]:
+        """Explicit maintenance operation to rebuild and reload the PIT cache from source sales."""
+        with self._lock:
+            target_cache = Path(cache_path) if cache_path else self.history_cache_path
+            target_sales = Path(sales_path) if sales_path else self.sales_path
+            data = self.build_and_save_index(target_sales, target_cache)
+        self.load_index(cache_path=target_cache, sales_path=target_sales, rebuild_if_stale=False)
+        return data
+
+    def ensure_loaded(self, *, rebuild_if_stale: bool = False) -> None:
+        """Ensures the price index is loaded without overwriting an existing canonical cache."""
         if not self.is_loaded:
             if self.load_error is not None:
                 raise RuntimeError(f"Point-in-time price service is unavailable: {self.load_error}")
-            self.load_index()
+            self.load_index(rebuild_if_stale=rebuild_if_stale)
 
     def get_price(
         self,
@@ -426,9 +455,24 @@ class PointInTimePriceService:
             "global_dates_count": len(self._global_dates),
             "cache_file": self.history_cache_path.name if self.history_cache_path.is_file() else None,
             "cache_metadata": getattr(self, "_cache_metadata", {}),
+            "cache_verified": bool(self.is_loaded and not self._cache_stale),
+            "stale": self._cache_stale,
+            "stale_reason": self._stale_reason,
             "error": self.load_error
         }
 
 
 # Global singleton instance
 pit_price_service = PointInTimePriceService()
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="NEXORA PIT Price Cache maintenance CLI.")
+    parser.add_argument("--rebuild", action="store_true", help="Explicitly rebuild pit_sku_price_history.json from clean_gross_sales.csv.")
+    args = parser.parse_args()
+    if args.rebuild:
+        pit_price_service.rebuild_index()
+    else:
+        pit_price_service.ensure_loaded()

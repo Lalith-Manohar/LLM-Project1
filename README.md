@@ -53,6 +53,7 @@ $env:DB_PASSWORD = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString '
 .\.venv\Scripts\python.exe -m app.seeds.demo_init --dry-run
 
 # Standard operational demo (4 demo users, guest customer, 12 priced showcase SKUs, inventory, suppliers, customers, POs, orders, operational sales, invoices, shipments)
+# Protected `nexora_db` requires explicit opt-in ($env:NEXORA_ALLOW_PROTECTED_DEMO_INIT="1" or --allow-protected-db):
 .\.venv\Scripts\python.exe -m app.seeds.demo_init
 
 # Optional: also run Stage B3 intelligence seeds (M12 forecasts, M08 lifecycle, M14 planner validation)
@@ -114,6 +115,7 @@ npm run build
 ---
 
 ## Key Documentation
+- **[Codebase Guide](docs/CODEBASE_GUIDE.md)** — Repository layout, UI design foundation, backend safeguards, and ML architecture.
 - **[Developer Integration Guide](docs/DEVELOPER_INTEGRATION_GUIDE.md)** — Onboarding, shared DB architecture, M03 integration guide, and module rules.
 - **[Database Schema](docs/DATABASE_SCHEMA.md)** — Canonical MySQL 8 schema & transaction invariants.
 - **[API Documentation](docs/API_DOCUMENTATION.md)** — REST endpoint contracts.

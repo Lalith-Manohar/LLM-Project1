@@ -16,7 +16,7 @@ export interface PageHeaderProps {
 
 export function PageHeader({ title, description, breadcrumbs, actions }: PageHeaderProps) {
   return (
-    <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 border-b border-slate-200/90 pb-4 dark:border-slate-800/90 sm:flex-row sm:items-center sm:justify-between">
       <div>
         {breadcrumbs && breadcrumbs.length > 0 && (
           <nav
@@ -29,7 +29,7 @@ export function PageHeader({ title, description, breadcrumbs, actions }: PageHea
                 {crumb.to ? (
                   <Link
                     to={crumb.to}
-                    className="hover:text-slate-800 dark:hover:text-slate-200"
+                    className="rounded transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:text-slate-200"
                   >
                     {crumb.label}
                   </Link>
@@ -42,14 +42,14 @@ export function PageHeader({ title, description, breadcrumbs, actions }: PageHea
             ))}
           </nav>
         )}
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
           {title}
         </h1>
         {description && (
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{description}</p>
         )}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   )
 }

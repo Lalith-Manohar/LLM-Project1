@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, event, select, text
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.config import require_destructive_mysql_test_url
 from app.db.session import get_db
 from app.main import app
 from app.models.audit import AuditLog
@@ -546,8 +547,13 @@ def test_m18_base_uom_residual_and_status_packing_slip_audit_rollback(monkeypatc
 )
 def test_m18_mysql_concurrent_split_shipment_oversell_prevention():
     """Verify two concurrent MySQL sessions cannot collectively over-ship fulfilled quantity."""
-    mysql_url = os.environ["NEXORA_TEST_MYSQL_URL"]
+    mysql_url = require_destructive_mysql_test_url(os.environ["NEXORA_TEST_MYSQL_URL"])
     engine = create_engine(mysql_url, pool_pre_ping=True, future=True)
+    with engine.connect() as conn:
+        active_db = str(conn.execute(text("SELECT DATABASE()")).scalar_one() or "").strip()
+        assert active_db and active_db.lower() != "nexora_db" and "test" in active_db.lower(), (
+            f"Unsafe active MySQL database '{active_db}' for destructive M18 concurrency test."
+        )
     SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
     from app.schemas.shipping import ShipmentCreate, ShipmentItemCreate
     from app.services import shipping_service
@@ -619,3 +625,16 @@ def test_m18_mysql_concurrent_split_shipment_oversell_prevention():
         assert len(audits) == 1
         assert audits[0].entity_id == str(ships[0].id)
         assert audits[0].outcome == "SUCCESS"
+
+
+def test_m18_mysql_concurrency_test_enforces_shared_destructive_guard(monkeypatch: pytest.MonkeyPatch):
+    """Verify M18 MySQL concurrency test enforces require_destructive_mysql_test_url before any DB engine/write."""
+    monkeypatch.setenv("NEXORA_TEST_MYSQL_URL", "mysql+pymysql://root:pw@localhost:3306/nexora_db")
+    monkeypatch.delenv("NEXORA_ALLOW_DESTRUCTIVE_MYSQL_TESTS", raising=False)
+
+    with pytest.raises(RuntimeError, match="NEXORA_ALLOW_DESTRUCTIVE_MYSQL_TESTS"):
+        test_m18_mysql_concurrent_split_shipment_oversell_prevention()
+
+    monkeypatch.setenv("NEXORA_ALLOW_DESTRUCTIVE_MYSQL_TESTS", "1")
+    with pytest.raises(RuntimeError, match="nexora_db|DB_NAME|test"):
+        test_m18_mysql_concurrent_split_shipment_oversell_prevention()

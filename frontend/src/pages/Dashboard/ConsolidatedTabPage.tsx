@@ -37,19 +37,19 @@ export function ConsolidatedTabPage({ tab, allowedModules }: ConsolidatedTabPage
   return (
     <div className="space-y-4">
       {allowedModules.length > 1 && (
-        <div className="border-b border-slate-200 pb-3 dark:border-slate-800">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-3 border-b border-slate-200/90 pb-4 dark:border-slate-800/90">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+              <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
                 {tab.name}
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{tab.description}</p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{tab.description}</p>
             </div>
           </div>
           <div
             role="tablist"
             aria-label={`${tab.name} modules`}
-            className="flex flex-wrap gap-2"
+            className="inline-flex flex-wrap gap-1.5 rounded-xl border border-slate-200/90 bg-slate-100/90 p-1 dark:border-slate-800 dark:bg-slate-900/90"
           >
             {allowedModules.map((mod) => {
               const selected = mod.id === activeModule.id
@@ -61,10 +61,10 @@ export function ConsolidatedTabPage({ tab, allowedModules }: ConsolidatedTabPage
                   aria-selected={selected}
                   onClick={() => handleSelectModule(mod.id)}
                   className={cn(
-                    'inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors',
+                    'inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
                     selected
-                      ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950/60 dark:text-blue-300'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                      ? 'bg-white text-blue-700 shadow-sm dark:bg-slate-800 dark:text-blue-300'
+                      : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200'
                   )}
                 >
                   <span className="font-mono font-semibold">{mod.id}</span>

@@ -7,14 +7,12 @@
 - **Authoritative References:** [`Technical Blueprint v2.2`](NEXORA%20%E2%80%94%20Technical%20Blueprint%20v1.0.md) *(Section 17.2)*, [`FEATURES_STATUS.md`](FEATURES_STATUS.md) *(v2.3)*, [`Workflow Guide`](NEXORA%20%E2%80%94%20Application%20Functionality%20%26%20System%20Workflow%20Guide.md) *(v1.0)*, [`DATABASE_SCHEMA.md`](DATABASE_SCHEMA.md) *(v2.9)*, [`API_DOCUMENTATION.md`](API_DOCUMENTATION.md) *(v2.1)*, [`PROJECT_OVERVIEW.md`](PROJECT_OVERVIEW.md) *(v2.0)*
 
 > [!IMPORTANT]
-> **2026-12-06 Audit Baseline & Remaining-Work Roadmap:** Per the read-only module audit at HEAD `906510a20b49fae0dae630df2c04d740f6667352`, **15 core modules (`M01`–`M11`, `M13`, `M16`–`M18`)** and **2 supporting systems (`SYS-01`, `SYS-02`)** are implemented (with SQLite/Vitest coverage; live MySQL & browser E2E pending). **`M12`**, **`M14`**, **`SYS-03`**, and **`SYS-04`** are **Partially Developed**, and **`M15` (Anomaly Detection)** is **Not Developed**.
+> **2026-12-06 Reconciled Implementation Status:** All **18 core modules (`M01`–`M18`)** and **4 supporting systems (`SYS-01`–`SYS-04`)** are implemented in backend & frontend source code with Alembic schema at `0008_demo_users` (`45` tables) and idempotent fresh-clone bootstrap via `python -m app.seeds.demo_init`.
 >
-> **Remaining-Work Sequence:**
-> 1. **Phase 1 — M15 Anomaly Detection:** Implement `anomaly_service.py`, `/api/v1/intelligence/anomalies` routes, functional `M15Page.tsx` (replacing `<ModulePlaceholder />`), and backend/frontend tests.
-> 2. **Phase 2 — SYS-03 Smart Alerts:** Implement `alert_service.py`, `/api/v1/alerts` API, integrate alert generation with `M15`, and connect the header notification bell to live backend data.
-> 3. **Phase 3 — M12 and M14 Completion:** Complete database-backed demand forecasting (`M12`) and live MySQL portfolio persistence (`M14`) with integration tests.
-> 4. **Phase 4 — SYS-04 Reports & Export:** Implement unified `/api/v1/reports` backend export APIs and cross-module report generation.
-> 5. **Phase 5 — Final Acceptance:** Synchronize `frontend/src/utils/modules.ts` and `navigation-consolidation.test.tsx`, run full backend & frontend regressions, verify live MySQL (`nexora_test_db`) integration, perform browser E2E, and close remaining known issues.
+> **Verified & Remaining Open Items:**
+> - **M15 (Anomaly Detection):** `backend/app/api/routes/anomalies.py` and `M15Page.tsx` are implemented (`anomaly_events` starts empty until a scan is executed).
+> - **M18 (Shipping & Delivery):** Completed and verified on MySQL `8.0.46` (`nexora_test_db`), including `test_m18_mysql_concurrent_split_shipment_oversell_prevention` (`7/7` in `test_m18_shipping.py`).
+> - **Genuine Open Limitations:** `M14` full-catalog synchronous evaluation latency (`AUDIT-KI-03`), `M13` live MySQL & browser E2E verification (`M13-KI-01`–`M13-KI-03`), and environment-gated destructive MySQL tests (`AUDIT-KI-05`; see `docs/KNOWN_ISSUES.md`).
 
 > [!NOTE]
 > **Historical Six-Phase Plan (v2.0 Baseline):** The sections below preserve the original six-phase architectural plan from 26 November 2026 for reference.
